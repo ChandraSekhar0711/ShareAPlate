@@ -34,7 +34,7 @@ const UserNav = () => {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative h-10 w-10 rounded-full border-2 border-transparent hover:border-primary/20 transition-all cursor-pointer focus-visible:ring-0 focus-visible:ring-offset-0">
           <Avatar className="h-9 w-9">
             <AvatarImage src={user.photoURL} alt={user.displayName || 'User'} />
