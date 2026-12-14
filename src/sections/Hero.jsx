@@ -1,92 +1,76 @@
-import { ImageWithFallback } from '@/assets/ImageWithFallback';
-import { Button } from '@/components/ui/button';
-import { ArrowRight } from 'lucide-react';
+'use client';
+
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { ArrowRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ImageWithFallback } from '@/assets/ImageWithFallback';
+import { ROUTES } from '@/lib/constants/routes';
 
 export function Hero() {
-  const pathname = usePathname();
   return (
-    <section id="home" className="relative bg-gradient-to-br from-background via-muted to-background py-20 lg:py-28 overflow-hidden transition-colors duration-300">
-      {/* Decorative background elements */}
-      <div className="absolute inset-0">
-        <div className="absolute top-20 left-10 w-20 h-20 bg-amber-500/20 rounded-full blur-xl"></div>
-        <div className="absolute bottom-32 right-16 w-32 h-32 bg-sage-500/20 rounded-full blur-xl"></div>
-        <div className="absolute top-1/2 left-1/4 w-16 h-16 bg-orange-500/20 rounded-full blur-xl"></div>
-      </div>
+    <section className="border-b border-border bg-background">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
+        <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+          <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
+            <p className="text-xs font-medium text-muted-foreground tracking-wide">
+              Community Food Network · Zero Waste · 100% Free
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-semibold leading-[1.08] tracking-tight text-foreground max-w-xl">
+              Share fresh surplus meals with neighbors nearby.
+            </h1>
+            <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-lg">
+              ShareAPlate connects home cooks, local cafes, and community volunteers so good food feeds people instead of landfills.
+            </p>
 
-      <div className="container mx-auto px-4 lg:px-8 relative">
-        <div className="grid lg:grid-cols-2 gap-12 items-center">
-          {/* Left Content */}
-          <div className="space-y-8">
-            <div className="space-y-4">
-              <h1 className="text-4xl lg:text-6xl text-foreground leading-tight">
-                Share a Meal,{' '}
-                <span className="bg-gradient-to-r from-amber-400 to-orange-400 bg-clip-text text-transparent">
-                  Share Hope
-                </span>
-              </h1>
-              <p className="text-lg lg:text-xl text-muted-foreground leading-relaxed max-w-lg">
-                Connect with people in need around you by sharing extra food.
-                Building stronger, more caring communities together.
-              </p>
-            </div>
-
-            {/* CTAs */}
-            <div className="flex flex-col sm:flex-row gap-4">
-
-              <Button
-                size="lg"
-                className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-900 px-8 py-6 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 text-lg"
-              >
-                <Link href='/donate' >
-                  <span>Start Sharing</span>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Button asChild size="lg" className="whitespace-nowrap">
+                <Link href={ROUTES.DONATE}>
+                  Share a Meal
+                  <ArrowRight className="w-4 h-4 ml-2" />
                 </Link>
-
               </Button>
-
-
-
-              <Button
-                size="lg"
-                variant="outline"
-                className="border-2 border-sage-400 text-sage-400 hover:text-slate-400 hover:bg-amber-400 px-8 py-6 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 text-lg"
-              >
-                <Link href='/requests'><span>Find Meal</span> </Link>
-
+              <Button asChild size="lg" variant="outline" className="whitespace-nowrap">
+                <Link href={ROUTES.NEARBY}>Explore Nearby Food</Link>
               </Button>
-
-            </div>
-
-            {/* Trust indicators */}
-            <div className="flex items-center space-x-6 pt-4">
-              <div className="flex items-center space-x-2">
-                <div className="w-3 h-3 bg-orange-700 rounded-full"></div>
-                <span className="text-sm text-muted-foreground">Safe & Trusted</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <div className="w-3 h-3 bg-orange-600 rounded-full"></div>
-                <span className="text-sm text-muted-foreground">Community Verified</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
-                <span className="text-sm text-muted-foreground">100% Free</span>
-              </div>
             </div>
           </div>
 
-          {/* Right Image */}
-          <div className="relative">
-            <div className="relative rounded-3xl overflow-hidden shadow-2xl">
+          <div className="lg:col-span-6">
+            <div className="relative h-full min-h-[320px] lg:min-h-[440px] rounded-xl overflow-hidden border border-border bg-muted">
               <ImageWithFallback
-                src="https://images.unsplash.com/photo-1634024262698-8436b2fd4144?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx2b2x1bnRlZXJzJTIwcHJlcGFyaW5nJTIwZm9vZCUyMGtpdGNoZW58ZW58MXx8fHwxNzU2NzAyMzY2fDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral"
-                alt="Community members sharing meals at a table"
-                className="w-full h-96 lg:h-[500px] object-cover"
+                src="/images/hero-community-table.jpg"
+                alt="Neighbors sharing fresh homemade soup, roasted vegetables, and sourdough bread around a sunlit communal table"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
               />
-              {/* Floating elements */}
-              <div className="absolute -top-4 -right-4 w-8 h-8 bg-amber-400 rounded-full animate-bounce"></div>
-              <div className="absolute -bottom-4 -left-4 w-6 h-6 bg-orange-400 rounded-full animate-pulse"></div>
             </div>
+          </div>
+        </div>
+
+        <div className="mt-14 pt-8 border-t border-border grid grid-cols-2 lg:grid-cols-4 gap-8">
+          <div>
+            <p className="font-mono text-2xl sm:text-3xl font-medium tabular-nums text-foreground">
+              3,247
+            </p>
+            <p className="text-sm text-muted-foreground mt-1">Meals shared in 2026</p>
+          </div>
+          <div>
+            <p className="font-mono text-2xl sm:text-3xl font-medium tabular-nums text-foreground">
+              4,890 lbs
+            </p>
+            <p className="text-sm text-muted-foreground mt-1">Surplus food rescued</p>
+          </div>
+          <div>
+            <p className="font-mono text-2xl sm:text-3xl font-medium tabular-nums text-foreground">
+              186
+            </p>
+            <p className="text-sm text-muted-foreground mt-1">Verified local helpers</p>
+          </div>
+          <div>
+            <p className="font-mono text-2xl sm:text-3xl font-medium tabular-nums text-foreground">
+              12
+            </p>
+            <p className="text-sm text-muted-foreground mt-1">Active neighborhoods</p>
           </div>
         </div>
       </div>

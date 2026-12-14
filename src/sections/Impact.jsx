@@ -1,116 +1,63 @@
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { ImageWithFallback } from '@/assets/ImageWithFallback';
-import { Users, MapPin, Clock, Smile } from 'lucide-react';
+import { ROUTES } from '@/lib/constants/routes';
+
+const METRICS = [
+  { label: 'Estimated CO2 Prevented', value: '6.1 tons', detail: 'Equivalent to 15,200 miles not driven' },
+  { label: 'Average Pickup Window', value: '42 min', detail: 'Median time from listing to claimed' },
+  { label: 'Successful Handoff Rate', value: '96.4%', detail: 'Verified by donor & recipient check-ins' },
+];
 
 export function Impact() {
-  const stats = [
-    { 
-      number: "3,247", 
-      label: "Meals Shared", 
-      icon: Smile,
-      bgColor: "from-sage-900/50 to-sage-800/50",
-      iconColor: "text-sage-400"
-    },
-    { 
-      number: "186", 
-      label: "Community Helpers", 
-      icon: Users,
-      bgColor: "from-slate-800/50 to-slate-700/50",
-      iconColor: "text-slate-400"
-    },
-    { 
-      number: "12", 
-      label: "Neighborhoods", 
-      icon: MapPin,
-      bgColor: "from-amber-900/50 to-amber-800/50",
-      iconColor: "text-amber-400"
-    },
-    { 
-      number: "24/7", 
-      label: "Community Support", 
-      icon: Clock,
-      bgColor: "from-orange-900/50 to-orange-800/50",
-      iconColor: "text-orange-400"
-    }
-  ];
-
   return (
-    <section id="about" className="py-20 bg-background transition-colors duration-300">
-      <div className="container mx-auto px-4 lg:px-8">
-        {/* Header */}
-        <div className="text-center space-y-4 mb-16">
-          <h2 className="text-3xl lg:text-4xl text-foreground">
-            Community Impact
-          </h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Together, we're building a community where no one goes hungry and nothing goes to waste. 
-            See the difference we're making, one meal at a time.
-          </p>
-        </div>
-
-        <div className="grid lg:grid-cols-2 gap-12 items-center">
-          {/* Left Image */}
-          <div className="relative">
-            <div className="rounded-3xl overflow-hidden shadow-xl">
+    <section id="impact" className="border-b border-border bg-background">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20">
+        <div className="grid lg:grid-cols-12 gap-12 items-stretch">
+          <div className="lg:col-span-6">
+            <div className="h-full min-h-[340px] rounded-xl overflow-hidden border border-border bg-muted">
               <ImageWithFallback
-                src="https://images.unsplash.com/photo-1578496780896-7081cc23c111?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxoYXBweSUyMGZhbWlsaWVzJTIwZWF0aW5nJTIwbWVhbCUyMHRvZ2V0aGVyfGVufDF8fHx8MTc1NjcwMjM2Nnww&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral"
-                alt="Happy families enjoying a meal together"
-                className="w-full h-96 lg:h-[450px] object-cover"
+                src="/images/about-community-kitchen.jpg"
+                alt="Volunteers packing fresh produce crates and prepared meal containers in a sunlit community kitchen"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
               />
             </div>
-            {/* Impact badge */}
-            <div className="absolute -bottom-6 -left-6 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-900 p-4 rounded-2xl shadow-lg">
-              <p className="text-sm">🌟 Feeding Hope Daily</p>
-            </div>
           </div>
-          
-          {/* Right Content */}
-          <div className="space-y-8">
-            {/* Stats Grid */}
-            <div className="grid grid-cols-2 gap-4">
-              {stats.map((stat, index) => {
-                const Icon = stat.icon;
-                return (
-                  <div key={index} className={`bg-gradient-to-br ${stat.bgColor} p-6 rounded-2xl text-center relative overflow-hidden border border-border dark:bg-orange-400`}>
-                    <div className="absolute top-2 right-2 opacity-20">
-                      <Icon className="w-8 h-8" />
-                    </div>
-                    <div className="relative">
-                      <div className={`w-8 h-8 ${stat.iconColor} mx-auto mb-2`}>
-                        <Icon className="w-full h-full" />
-                      </div>
-                      <div className="text-2xl text-foreground mb-1">
-                        {stat.number}
-                      </div>
-                      <div className="text-sm text-muted-foreground">
-                        {stat.label}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+
+          <div className="lg:col-span-6 flex flex-col justify-center space-y-8">
+            <div className="space-y-3">
+              <p className="text-xs font-medium text-muted-foreground">Measurable Local Impact</p>
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-foreground">
+                Every rescued plate strengthens both neighbors and climate
+              </h2>
+              <p className="text-base text-muted-foreground leading-relaxed">
+                Food waste accounts for a major share of neighborhood landfill emissions. Tracking pickups transparently helps local kitchens, volunteers, and households see the real difference they make together.
+              </p>
             </div>
-            
-            {/* Story Cards */}
-            <div className="space-y-4">
-              <div className="bg-gradient-to-r from-green-50 to-blue-50 p-6 rounded-2xl border-l-4 border-green-400">
-                <p className="text-gray-700 italic mb-2">
-                  "Last week, a neighbor shared homemade soup when I was recovering from surgery. 
-                  It wasn't just food—it was care, connection, and community."
-                </p>
-                <p className="text-sm text-green-600">
-                  — Elena, Community Member
-                </p>
-              </div>
-              
-              <div className="bg-gradient-to-r from-yellow-50 to-rose-50 p-6 rounded-2xl border-l-4 border-yellow-400">
-                <p className="text-gray-700 italic mb-2">
-                  "Every meal I share feels like planting seeds of kindness. 
-                  Our whole neighborhood has become more connected and caring."
-                </p>
-                <p className="text-sm text-yellow-600">
-                  — Marcus, Regular Sharer
-                </p>
-              </div>
+
+            <div className="divide-y divide-border border-y border-border">
+              {METRICS.map((item) => (
+                <div key={item.label} className="py-4 flex items-baseline justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">{item.label}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{item.detail}</p>
+                  </div>
+                  <p className="font-mono text-xl font-medium tabular-nums text-foreground shrink-0">
+                    {item.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <Button asChild variant="outline">
+                <Link href={ROUTES.IMPACT}>
+                  View Full Impact Dashboard
+                  <ArrowRight className="w-4 h-4 ml-2" />
+                </Link>
+              </Button>
             </div>
           </div>
         </div>

@@ -1,0 +1,12 @@
+import { Sidebar } from '@/components/layout/Sidebar';
+
+export default function AdminLayout({ children }) {
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row">
+      <Sidebar mode="admin" />
+      <main className="flex-1 min-w-0">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8">{children}</div>
+      </main>
+    </div>
+  );
+}

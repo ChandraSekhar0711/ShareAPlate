@@ -1,0 +1,89 @@
+'use client';
+
+import { MapPin, Clock, CheckCircle2 } from 'lucide-react';
+import { ImageWithFallback } from '@/assets/ImageWithFallback';
+import { formatPickupWindow } from '@/lib/utils/dateUtils';
+import { getCategoryLabel, LISTING_STATUS } from '../constants/foodCategories';
+import { ClaimFoodButton } from '@/features/reservations/components/ClaimFoodButton';
+
+export function FoodCard({ listing, distanceLabel, onSelect, onClaimed }) {
+  const isAvailable = listing.status === LISTING_STATUS.AVAILABLE;
+
+  return (
+    <article
+      onClick={() => onSelect && onSelect(listing)}
+      className="group rounded-xl border border-border bg-card overflow-hidden flex flex-col justify-between transition-colors hover:border-foreground/25 cursor-pointer"
+    >
+      <div>
+        <div className="relative h-48 bg-muted overflow-hidden border-b border-border">
+          <ImageWithFallback
+            src={listing.imageUrl || '/images/food-homemade-pasta.jpg'}
+            alt={listing.title}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+          />
+        </div>
+
+        <div className="p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>
+              {getCategoryLabel(listing.category)} · {listing.servings} servings
+            </span>
+            <span
+              className={`font-medium ${
+                isAvailable
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-amber-600 dark:text-amber-400'
+              }`}
+            >
+              {isAvailable ? 'Available' : 'Reserved'}
+            </span>
+          </div>
+
+          <h3 className="text-base font-semibold text-foreground leading-snug group-hover:text-primary transition-colors">
+            {listing.title}
+          </h3>
+
+          <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">
+            {listing.description}
+          </p>
+
+          {listing.dietaryTags?.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {listing.dietaryTags.join(' · ')}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="px-5 pb-5 pt-3 border-t border-border space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {listing.neighborhood}
+              {distanceLabel ? ` (${distanceLabel})` : ''}
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span>By {formatPickupWindow(listing.bestBefore)}</span>
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
+            <span className="truncate font-medium text-foreground">{listing.donorName}</span>
+            {listing.donorVerified && (
+              <CheckCircle2
+                className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                aria-label="Verified donor"
+              />
+            )}
+          </div>
+          <ClaimFoodButton listing={listing} onClaimed={onClaimed} />
+        </div>
+      </div>
+    </article>
+  );
+}

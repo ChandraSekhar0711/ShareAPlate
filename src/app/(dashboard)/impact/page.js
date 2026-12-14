@@ -1,0 +1,36 @@
+'use client';
+
+import { useImpactMetrics } from '@/features/impact/hooks/useImpactMetrics';
+import { ImpactCards } from '@/features/impact/components/ImpactCards';
+import { ImpactCharts } from '@/features/impact/components/ImpactCharts';
+import { Loading } from '@/components/common/Loading';
+
+export default function ImpactPage() {
+  const { metrics, loading } = useImpactMetrics();
+
+  return (
+    <div className="space-y-8">
+      <header className="pb-6 border-b border-border">
+        <p className="text-xs font-medium text-muted-foreground">Workspace / Impact</p>
+        <h1 className="font-display text-3xl font-semibold text-foreground mt-1">
+          Community Impact & Sustainability
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
+          Live aggregate metrics showing rescued meals, diverted landfill weight, and estimated greenhouse gas reduction across participating neighborhoods.
+        </p>
+      </header>
+
+      {loading || !metrics ? (
+        <Loading label="Loading impact analytics" rows={3} />
+      ) : (
+        <>
+          <ImpactCards totals={metrics.totals} />
+          <ImpactCharts
+            monthlyHistory={metrics.monthlyHistory}
+            categoryBreakdown={metrics.categoryBreakdown}
+          />
+        </>
+      )}
+    </div>
+  );
+}
