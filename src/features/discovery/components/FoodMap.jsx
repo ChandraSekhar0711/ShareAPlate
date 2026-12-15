@@ -14,14 +14,41 @@ export function FoodMap({
 }) {
   const [zoom, setZoom] = useState(1);
 
+  const resolvedCenter = useMemo(() => {
+    if (
+      center &&
+      typeof center.lat === 'number' &&
+      typeof center.lng === 'number'
+    ) {
+      return center;
+    }
+
+    const withCoords = listings.filter(
+      (item) =>
+        typeof item?.coordinates?.lat === 'number' &&
+        typeof item?.coordinates?.lng === 'number'
+    );
+    if (withCoords.length > 0) {
+      const avgLat =
+        withCoords.reduce((sum, item) => sum + item.coordinates.lat, 0) /
+        withCoords.length;
+      const avgLng =
+        withCoords.reduce((sum, item) => sum + item.coordinates.lng, 0) /
+        withCoords.length;
+      return { name: 'All Neighborhoods', lat: avgLat, lng: avgLng };
+    }
+
+    return { name: 'Current Area', lat: 0, lng: 0 };
+  }, [center, listings]);
+
   const positionedListings = useMemo(() => {
     const maxLatDelta = listings.reduce((max, item) => {
-      const coords = item.coordinates || center;
-      return Math.max(max, Math.abs(coords.lat - center.lat));
+      const coords = item.coordinates || resolvedCenter;
+      return Math.max(max, Math.abs(coords.lat - resolvedCenter.lat));
     }, 0);
     const maxLngDelta = listings.reduce((max, item) => {
-      const coords = item.coordinates || center;
-      return Math.max(max, Math.abs(coords.lng - center.lng));
+      const coords = item.coordinates || resolvedCenter;
+      return Math.max(max, Math.abs(coords.lng - resolvedCenter.lng));
     }, 0);
 
     // Fit projection cleanly around visible listings so pins never clump in the dead center
@@ -32,9 +59,9 @@ export function FoodMap({
 
     const placed = [];
     return listings.map((item) => {
-      const coords = item.coordinates || center;
-      let x = ((coords.lng - center.lng) / lngSpan) * 34 + 50;
-      let y = (-(coords.lat - center.lat) / latSpan) * 32 + 50;
+      const coords = item.coordinates || resolvedCenter;
+      let x = ((coords.lng - resolvedCenter.lng) / lngSpan) * 34 + 50;
+      let y = (-(coords.lat - resolvedCenter.lat) / latSpan) * 32 + 50;
 
       // Gently nudge pins that land directly on the center dot or on top of another pin
       if (Math.hypot(x - 50, y - 50) < 9) {
@@ -59,7 +86,7 @@ export function FoodMap({
 
       return { item, pos: clamped };
     });
-  }, [listings, center, zoom]);
+  }, [listings, resolvedCenter, zoom]);
 
   return (
     <div className="relative w-full h-[340px] sm:h-[420px] rounded-xl border border-border bg-card overflow-hidden select-none">
@@ -91,13 +118,13 @@ export function FoodMap({
       {/* Top-left active zone label (kept clear of pins) */}
       <div className="absolute top-3 left-3 z-30 rounded-lg border border-border bg-background/95 backdrop-blur-xs px-2.5 py-1.5 text-xs flex items-center gap-2 max-w-[calc(100%-4.5rem)]">
         <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
-        <span className="font-medium text-foreground truncate">{center.name}</span>
+        <span className="font-medium text-foreground truncate">{resolvedCenter.name}</span>
       </div>
 
       {/* Clean center user location dot */}
       <div
         className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none flex items-center justify-center"
-        title={`Center: ${center.name}`}
+        title={`Center: ${resolvedCenter.name}`}
       >
         <span className="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center">
           <span className="w-3 h-3 rounded-full bg-emerald-500 border-2 border-background shadow-xs" />

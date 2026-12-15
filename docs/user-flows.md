@@ -8,7 +8,7 @@
 
 ## 2. Nearby Discovery & Claim
 1. User visits `/nearby` or `/food`.
-2. `useUserLocation` resolves browser GPS or a selected neighborhood preset.
+2. `useUserLocation` resolves the user's current browser GPS location.
 3. `useNearbyFood` filters listings within the chosen mile radius using Haversine distances and sorts nearest-first.
 4. Selecting a pin on `FoodMap` highlights the listing; clicking `Claim Pickup` creates a reservation with a unique pickup code (`SAP-XXX`) and marks the listing `reserved`.
 

@@ -1,11 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { Crosshair } from 'lucide-react';
+import { Crosshair, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useUserLocation } from '@/features/discovery/hooks/useUserLocation';
 import { useNearbyFood } from '@/features/discovery/hooks/useNearbyFood';
-import { NEIGHBORHOOD_PRESETS } from '@/features/discovery/services/locationService';
 import { FoodMap } from '@/features/discovery/components/FoodMap';
 import { NearbyFoodList } from '@/features/discovery/components/NearbyFoodList';
 import { Loading } from '@/components/common/Loading';
@@ -13,7 +12,7 @@ import { Loading } from '@/components/common/Loading';
 const RADIUS_OPTIONS = [1, 2, 3, 5];
 
 export default function NearbyFoodPage() {
-  const { location, setLocation, detectLocation, locating, error } = useUserLocation();
+  const { location, detectLocation, locating, error } = useUserLocation();
   const [radiusMiles, setRadiusMiles] = useState(3);
   const { listings, loading, refresh } = useNearbyFood(location, radiusMiles);
   const [selectedListing, setSelectedListing] = useState(null);
@@ -39,22 +38,14 @@ export default function NearbyFoodPage() {
         </Button>
       </header>
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {NEIGHBORHOOD_PRESETS.map((preset) => (
-            <button
-              key={preset.name}
-              type="button"
-              onClick={() => setLocation(preset)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-                location.name === preset.name
-                  ? 'border-primary bg-primary/10 text-foreground'
-                  : 'border-border bg-background text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {preset.name}
-            </button>
-          ))}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+          <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+          <span>
+            {location?.name
+              ? `Showing listings near ${location.name}`
+              : 'Use Current Location to center the map on your GPS coordinates'}
+          </span>
         </div>
 
         <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-muted self-start">

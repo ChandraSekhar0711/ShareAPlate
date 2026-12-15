@@ -1,13 +1,4 @@
-
-export const NEIGHBORHOOD_PRESETS = [
-  { name: 'Downtown District', lat: 37.7749, lng: -122.4194 },
-  { name: 'Maple Heights', lat: 37.7795, lng: -122.4235 },
-  { name: 'University District', lat: 37.7689, lng: -122.4291 },
-  { name: 'Riverside', lat: 37.7838, lng: -122.4095 },
-  { name: 'Green Valley', lat: 37.7642, lng: -122.4148 },
-];
-
-export const DEFAULT_LOCATION = "";
+export const DEFAULT_LOCATION = '';
 
 export function requestBrowserLocation() {
   return new Promise((resolve, reject) => {
@@ -40,7 +31,6 @@ export function requestBrowserLocation() {
           }
 
           const data = await response.json();
-          console.log('Reverse geocoding data:', data);
           locationName =
             data.address?.city ||
             data.address?.town ||
@@ -49,7 +39,6 @@ export function requestBrowserLocation() {
             data.address?.county ||
             data.display_name ||
             'Unknown location';
-
         } catch (error) {
           console.error('Reverse geocoding failed:', error);
         }
@@ -65,8 +54,8 @@ export function requestBrowserLocation() {
         reject(
           new Error(
             error.code === 1
-              ? 'Location access was declined. Select a neighborhood preset instead.'
-              : 'Unable to retrieve your location. Select a neighborhood preset instead.'
+              ? 'Location access was declined. Please enable location permissions and try again.'
+              : 'Unable to retrieve your location. Please try again.'
           )
         );
       },
