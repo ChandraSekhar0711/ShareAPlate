@@ -5,7 +5,7 @@ import { ROUTES } from '@/lib/constants/routes';
 export function Footer() {
   return (
     <footer className="border-t border-border bg-card">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-14 pb-28 md:pb-14">
         <div className="grid gap-10 md:grid-cols-4">
           <div className="space-y-3 md:col-span-1">
             <Link
