@@ -15,10 +15,10 @@ export function useReservations() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const items = await fetchReservations();
+    const items = await fetchReservations(user);
     setReservations(items);
     setLoading(false);
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     load();

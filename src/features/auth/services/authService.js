@@ -9,7 +9,7 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
 } from 'firebase/auth';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import Cookies from 'js-cookie';
 import { auth, db, googleProvider, appleProvider, COLLECTIONS } from '@/lib/firebase';
 import { ROLES } from '@/lib/constants/roles';
@@ -65,8 +65,9 @@ export async function registerWithEmail({
         uid: credential.user.uid,
         displayName,
         email,
-        neighborhood: neighborhood || 'Local Community',
         role,
+        neighborhood: neighborhood || 'Local Community',
+        bio: '',
         verified: false,
         mealsShared: 0,
         mealsClaimed: 0,
@@ -87,6 +88,31 @@ export async function signInWithProvider(providerName, rememberMe = true) {
   const credential = await signInWithPopup(auth, provider);
   const token = await credential.user.getIdToken();
   Cookies.set('firebase-auth-token', token, rememberMe ? { expires: 7 } : undefined);
+
+  try {
+    const userRef = doc(db, COLLECTIONS.USERS, credential.user.uid);
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) {
+      await setDoc(userRef, {
+        uid: credential.user.uid,
+        displayName:
+          credential.user.displayName ||
+          credential.user.email?.split('@')[0] ||
+          'Community Neighbor',
+        email: credential.user.email || '',
+        role: ROLES.DONOR,
+        neighborhood: 'Local Community',
+        bio: '',
+        verified: false,
+        mealsShared: 0,
+        mealsClaimed: 0,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch {
+    // Non-blocking profile bootstrap
+  }
+
   return credential.user;
 }
 

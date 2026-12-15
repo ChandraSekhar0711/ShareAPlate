@@ -1,0 +1,318 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Community member profile stored at users/{uid}",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Account email",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["donor", "recipient", "volunteer", "admin"],
+          "description": "User role"
+        },
+        "neighborhood": {
+          "type": "string",
+          "description": "Primary district",
+          "maxLength": 120
+        },
+        "bio": {
+          "type": "string",
+          "description": "Community description",
+          "maxLength": 500
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Admin verification flag"
+        },
+        "mealsShared": {
+          "type": "number",
+          "description": "Total meals shared by the user"
+        },
+        "mealsClaimed": {
+          "type": "number",
+          "description": "Total meals claimed by the user"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account creation timestamp"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "role",
+        "neighborhood",
+        "bio",
+        "verified",
+        "mealsShared",
+        "mealsClaimed",
+        "createdAt"
+      ]
+    },
+    "FoodListing": {
+      "title": "FoodListing",
+      "description": "Surplus food listing stored at food_listings/{listingId}",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "servings": {
+          "type": "number"
+        },
+        "weightLbs": {
+          "type": "number"
+        },
+        "bestBefore": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "pickupAddress": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "neighborhood": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "coordinates": {
+          "type": "object",
+          "description": "Latitude and longitude ({ lat: number, lng: number })"
+        },
+        "geohash": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7
+        },
+        "dietaryTags": {
+          "type": "array"
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "reserved", "completed", "expired"]
+        },
+        "donorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "donorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "category",
+        "servings",
+        "weightLbs",
+        "bestBefore",
+        "pickupAddress",
+        "neighborhood",
+        "coordinates",
+        "geohash",
+        "dietaryTags",
+        "imageUrl",
+        "status",
+        "donorId",
+        "donorName",
+        "createdAt"
+      ]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Food pickup reservation stored at reservations/{reservationId}",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "listingTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "donorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "claimantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "claimantName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "pickupCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "picked_up", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "listingId",
+        "listingTitle",
+        "donorName",
+        "claimantId",
+        "claimantName",
+        "pickupCode",
+        "status",
+        "createdAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification stored at notifications/{notificationId}",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "type": {
+          "type": "string",
+          "enum": ["reservation", "nearby", "impact"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "type", "title", "message", "read", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Community moderation report stored at reports/{reportId}",
+      "type": "object",
+      "properties": {
+        "targetType": {
+          "type": "string",
+          "enum": ["listing", "user"]
+        },
+        "targetTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "reporter": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "resolved", "dismissed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "targetType",
+        "targetTitle",
+        "reporter",
+        "reason",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Community member profiles keyed by Firebase Auth UID"
+    },
+    "/food_listings/{listingId}": {
+      "schema": { "$ref": "#/entities/FoodListing" },
+      "description": "Active and historical surplus food listings"
+    },
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Pickup reservations made by recipients"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Per-user reservation, nearby food, and impact notifications"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Community safety and moderation reports"
+    }
+  }
+}

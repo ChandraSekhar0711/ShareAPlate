@@ -133,13 +133,23 @@ function writeLocalListings(listings) {
 export async function fetchFoodListings() {
   const local = readLocalListings();
   try {
-    const q = query(collection(db, COLLECTIONS.FOOD_LISTINGS), orderBy('createdAt', 'desc'));
+    const q = query(
+      collection(db, COLLECTIONS.FOOD_LISTINGS),
+      orderBy('createdAt', 'desc')
+    );
     const snap = await getDocs(q);
     if (snap.empty) return local;
-    const remote = snap.docs.map((item) => ({
-      id: item.id,
-      ...item.data(),
-    }));
+    const remote = snap.docs.map((item) => {
+      const data = item.data();
+      return {
+        id: item.id,
+        ...data,
+        createdAt:
+          typeof data.createdAt?.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : data.createdAt || new Date().toISOString(),
+      };
+    });
     const merged = [...remote, ...local.filter((l) => !remote.some((r) => r.id === l.id))];
     return merged;
   } catch {
@@ -148,25 +158,40 @@ export async function fetchFoodListings() {
 }
 
 export async function createFoodListing(payload, currentUser) {
-  const coords = payload.coordinates || { lat: 37.7749, lng: -122.4194 };
-  const record = {
-    ...payload,
-    weightLbs: Number(payload.weightLbs) || Math.max(1, Math.round(payload.servings * 0.75 * 10) / 10),
+  const coords = {
+    lat: Number(payload.coordinates?.lat) || 0,
+    lng: Number(payload.coordinates?.lng) || 0,
+  };
+  const servings = Number(payload.servings) || 1;
+  const weightLbs =
+    Number(payload.weightLbs) || Math.max(1, Math.round(servings * 0.75 * 10) / 10);
+
+  const firestoreRecord = {
+    title: String(payload.title || '').trim(),
+    description: String(payload.description || '').trim(),
+    category: String(payload.category || 'prepared-meals'),
+    servings,
+    weightLbs,
+    bestBefore: payload.bestBefore || new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
+    pickupAddress: String(payload.pickupAddress || '').trim(),
+    neighborhood: String(payload.neighborhood || 'Local Community').trim(),
+    coordinates: coords,
+    geohash: encodeGeohash(coords.lat, coords.lng, 7),
+    dietaryTags: Array.isArray(payload.dietaryTags) ? payload.dietaryTags : [],
     imageUrl: payload.imageUrl || '/images/food-homemade-pasta.jpg',
     status: LISTING_STATUS.AVAILABLE,
     donorId: currentUser?.uid || 'local-user',
-    donorName: currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Neighborhood Donor',
-    donorVerified: Boolean(currentUser),
-    coordinates: coords,
-    geohash: encodeGeohash(coords.lat, coords.lng),
-    createdAt: new Date().toISOString(),
+    donorName:
+      currentUser?.displayName ||
+      currentUser?.email?.split('@')[0] ||
+      'Neighborhood Donor',
   };
 
   let createdId = `listing-${Date.now()}`;
   try {
     if (currentUser?.uid) {
       const docRef = await addDoc(collection(db, COLLECTIONS.FOOD_LISTINGS), {
-        ...record,
+        ...firestoreRecord,
         createdAt: serverTimestamp(),
       });
       createdId = docRef.id;
@@ -175,7 +200,13 @@ export async function createFoodListing(payload, currentUser) {
     // Fallback to local persistence when Firestore rules disallow writes
   }
 
-  const finalRecord = { ...record, id: createdId };
+  const finalRecord = {
+    ...firestoreRecord,
+    contactInfo: payload.contactInfo || currentUser?.email || '',
+    donorVerified: Boolean(currentUser),
+    createdAt: new Date().toISOString(),
+    id: createdId,
+  };
   const updated = [finalRecord, ...readLocalListings()];
   writeLocalListings(updated);
   return finalRecord;

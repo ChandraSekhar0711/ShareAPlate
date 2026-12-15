@@ -17,6 +17,7 @@ export function useAdminData() {
   const {
     listings,
     loading: listingsLoading,
+    refresh: refreshListings,
     setStatus: setListingStatus,
     removeListing,
   } = useFoodListings();
@@ -32,6 +33,10 @@ export function useAdminData() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const refresh = useCallback(async () => {
+    await Promise.all([load(), refreshListings()]);
+  }, [load, refreshListings]);
 
   const onToggleVerify = async (userId) => {
     const next = await toggleUserVerification(userId);
@@ -53,6 +58,7 @@ export function useAdminData() {
     reports,
     listings,
     loading: loading || listingsLoading,
+    refresh,
     onToggleVerify,
     onToggleSuspend,
     onResolveReport,

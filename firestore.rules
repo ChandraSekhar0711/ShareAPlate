@@ -12,38 +12,115 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    match /users/{userId} {
+    function isValidUser(data, uid) {
+      return data.uid == uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 254
+        && data.role in ['donor', 'recipient', 'volunteer', 'admin']
+        && data.neighborhood is string && data.neighborhood.size() <= 120
+        && data.bio is string && data.bio.size() <= 500
+        && data.verified is bool
+        && data.mealsShared is number && data.mealsShared >= 0
+        && data.mealsClaimed is number && data.mealsClaimed >= 0;
+    }
+
+    function isValidFoodListing(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.servings is number && data.servings > 0
+        && data.weightLbs is number && data.weightLbs >= 0
+        && data.pickupAddress is string && data.pickupAddress.size() <= 240
+        && data.neighborhood is string && data.neighborhood.size() <= 120
+        && data.coordinates is map
+        && data.coordinates.lat is number && data.coordinates.lng is number
+        && data.geohash is string && data.geohash.size() == 7
+        && data.dietaryTags is list && data.dietaryTags.size() <= 12
+        && data.imageUrl is string && data.imageUrl.size() <= 2048
+        && data.status in ['available', 'reserved', 'completed', 'expired']
+        && data.donorId is string && data.donorId.size() >= 1
+        && data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 120;
+    }
+
+    function isValidReservation(data) {
+      return data.listingId is string && data.listingId.size() >= 1
+        && data.listingTitle is string && data.listingTitle.size() >= 1 && data.listingTitle.size() <= 160
+        && data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 120
+        && data.claimantId is string && data.claimantId == request.auth.uid
+        && data.claimantName is string && data.claimantName.size() >= 1 && data.claimantName.size() <= 120
+        && data.pickupCode is string && data.pickupCode.size() >= 3 && data.pickupCode.size() <= 32
+        && data.status in ['confirmed', 'picked_up', 'cancelled'];
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1
+        && data.type in ['reservation', 'nearby', 'impact']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
+        && data.read is bool;
+    }
+
+    function isValidReport(data) {
+      return data.targetType in ['listing', 'user']
+        && data.targetTitle is string && data.targetTitle.size() >= 1 && data.targetTitle.size() <= 160
+        && data.reporter is string && data.reporter.size() >= 1 && data.reporter.size() <= 120
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 1000
+        && data.status in ['open', 'resolved', 'dismissed'];
+    }
+
+    match /users/{uid} {
       allow read: if isSignedIn();
-      allow create, update: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(uid) && isValidUser(request.resource.data, uid)
+        && request.resource.data.role != 'admin' && request.resource.data.verified == false;
+      allow update: if (isOwner(uid) && request.resource.data.uid == uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.verified == resource.data.verified)
+        || isAdmin();
       allow delete: if isAdmin();
     }
 
     match /food_listings/{listingId} {
       allow read: if true;
-      allow create: if isSignedIn();
-      allow update, delete: if isSignedIn()
+      allow create: if isSignedIn()
+        && request.resource.data.donorId == request.auth.uid
+        && isValidFoodListing(request.resource.data);
+      allow update: if isSignedIn() && (
+        resource.data.donorId == request.auth.uid
+        || isAdmin()
+        || (
+          resource.data.donorId != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['available', 'reserved', 'completed']
+        )
+      );
+      allow delete: if isSignedIn()
         && (resource.data.donorId == request.auth.uid || isAdmin());
     }
 
     match /reservations/{reservationId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn();
+      allow create: if isSignedIn() && isValidReservation(request.resource.data);
       allow update: if isSignedIn()
-        && (resource.data.claimantId == request.auth.uid || isAdmin());
+        && (resource.data.claimantId == request.auth.uid || isAdmin())
+        && request.resource.data.status in ['confirmed', 'picked_up', 'cancelled'];
       allow delete: if isAdmin();
     }
 
     match /notifications/{notificationId} {
       allow read, update: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow create: if isSignedIn();
-      allow delete: if isAdmin();
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && isValidNotification(request.resource.data);
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
     }
 
     match /reports/{reportId} {
-      allow create: if isSignedIn();
+      allow create: if isSignedIn() && isValidReport(request.resource.data)
+        && request.resource.data.status == 'open';
       allow read, update, delete: if isAdmin();
     }
   }

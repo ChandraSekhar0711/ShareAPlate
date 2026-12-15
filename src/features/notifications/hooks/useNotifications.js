@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import {
   fetchNotifications,
   markAllNotificationsRead,
@@ -8,15 +9,16 @@ import {
 } from '../services/notificationService';
 
 export function useNotifications() {
+  const { user } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const items = await fetchNotifications();
+    const items = await fetchNotifications(user?.uid);
     setNotifications(items);
     setLoading(false);
-  }, []);
+  }, [user?.uid]);
 
   useEffect(() => {
     load();
@@ -28,7 +30,7 @@ export function useNotifications() {
   };
 
   const markAllRead = async () => {
-    const updated = await markAllNotificationsRead();
+    const updated = await markAllNotificationsRead(user?.uid);
     setNotifications(updated);
   };
 

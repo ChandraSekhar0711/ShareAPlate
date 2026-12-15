@@ -1,5 +1,5 @@
 import { updateProfile } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, COLLECTIONS } from '@/lib/firebase';
 import { ROLES } from '@/lib/constants/roles';
 
@@ -12,11 +12,10 @@ const DEFAULT_PROFILE = {
   role: ROLES.DONOR,
   neighborhood: 'Downtown District',
   bio: 'Home cook sharing extra weekend meals and fresh backyard herbs.',
-  verified: true,
-  mealsShared: 18,
-  mealsClaimed: 6,
-  poundsRescued: 24.5,
-  joinedAt: '2026-01-15T12:00:00.000Z',
+  verified: false,
+  mealsShared: 0,
+  mealsClaimed: 0,
+  createdAt: '2026-01-15T12:00:00.000Z',
 };
 
 function readLocalProfile() {
@@ -44,7 +43,15 @@ export async function getUserProfile(firebaseUser) {
   try {
     const snap = await getDoc(doc(db, COLLECTIONS.USERS, firebaseUser.uid));
     if (snap.exists()) {
-      return { ...mergedBase, ...snap.data() };
+      const data = snap.data();
+      return {
+        ...mergedBase,
+        ...data,
+        createdAt:
+          typeof data.createdAt?.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : data.createdAt || mergedBase.createdAt,
+      };
     }
   } catch {
     // Fallback to mergedBase
@@ -67,7 +74,34 @@ export async function saveUserProfile(firebaseUser, updates) {
       }
     }
     try {
-      await setDoc(doc(db, COLLECTIONS.USERS, firebaseUser.uid), updates, { merge: true });
+      const userRef = doc(db, COLLECTIONS.USERS, firebaseUser.uid);
+      const snap = await getDoc(userRef);
+      if (snap.exists()) {
+        await setDoc(
+          userRef,
+          {
+            uid: firebaseUser.uid,
+            displayName: next.displayName || firebaseUser.displayName || 'Community Neighbor',
+            email: firebaseUser.email || next.email || '',
+            neighborhood: next.neighborhood || '',
+            bio: next.bio || '',
+          },
+          { merge: true }
+        );
+      } else {
+        await setDoc(userRef, {
+          uid: firebaseUser.uid,
+          displayName: next.displayName || firebaseUser.displayName || 'Community Neighbor',
+          email: firebaseUser.email || next.email || '',
+          role: next.role || ROLES.DONOR,
+          neighborhood: next.neighborhood || 'Local Community',
+          bio: next.bio || '',
+          verified: false,
+          mealsShared: Number(next.mealsShared) || 0,
+          mealsClaimed: Number(next.mealsClaimed) || 0,
+          createdAt: serverTimestamp(),
+        });
+      }
     } catch {
       // Fallback saved in localStorage
     }

@@ -19,58 +19,61 @@ export function UserManagementTable({ users = [], onToggleVerify, onToggleSuspen
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
-          {users.map((member) => (
-            <tr key={member.id} className="hover:bg-muted/30 transition-colors">
-              <td className="py-3 px-4">
-                <p className="font-medium text-foreground">{member.name}</p>
-                <p className="text-xs text-muted-foreground">{member.email}</p>
-              </td>
-              <td className="py-3 px-4 text-muted-foreground">{getRoleLabel(member.role)}</td>
-              <td className="py-3 px-4 text-muted-foreground">{member.neighborhood}</td>
-              <td className="py-3 px-4 text-right font-mono tabular-nums text-foreground">
-                {member.mealsShared}
-              </td>
-              <td className="py-3 px-4">
-                <span
-                  className={`text-xs font-medium ${
-                    member.status === 'suspended'
-                      ? 'text-destructive'
+          {users.map((member) => {
+            const memberName = member.displayName || member.name || 'Community Member';
+            return (
+              <tr key={member.id} className="hover:bg-muted/30 transition-colors">
+                <td className="py-3 px-4">
+                  <p className="font-medium text-foreground">{memberName}</p>
+                  <p className="text-xs text-muted-foreground">{member.email}</p>
+                </td>
+                <td className="py-3 px-4 text-muted-foreground">{getRoleLabel(member.role)}</td>
+                <td className="py-3 px-4 text-muted-foreground">{member.neighborhood}</td>
+                <td className="py-3 px-4 text-right font-mono tabular-nums text-foreground">
+                  {member.mealsShared}
+                </td>
+                <td className="py-3 px-4">
+                  <span
+                    className={`text-xs font-medium ${
+                      member.status === 'suspended'
+                        ? 'text-destructive'
+                        : member.verified
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-amber-600 dark:text-amber-400'
+                    }`}
+                  >
+                    {member.status === 'suspended'
+                      ? 'Suspended'
                       : member.verified
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-amber-600 dark:text-amber-400'
-                  }`}
-                >
-                  {member.status === 'suspended'
-                    ? 'Suspended'
-                    : member.verified
-                      ? 'Verified'
-                      : 'Pending'}
-                </span>
-              </td>
-              <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    onToggleVerify(member.id);
-                    toast.success(`Updated verification for ${member.name}`);
-                  }}
-                >
-                  {member.verified ? 'Unverify' : 'Verify'}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    onToggleSuspend(member.id);
-                    toast.success(`Updated account status for ${member.name}`);
-                  }}
-                >
-                  {member.status === 'active' ? 'Suspend' : 'Restore'}
-                </Button>
-              </td>
-            </tr>
-          ))}
+                        ? 'Verified'
+                        : 'Pending'}
+                  </span>
+                </td>
+                <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      onToggleVerify(member.id);
+                      toast.success(`Updated verification for ${memberName}`);
+                    }}
+                  >
+                    {member.verified ? 'Unverify' : 'Verify'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      onToggleSuspend(member.id);
+                      toast.success(`Updated account status for ${memberName}`);
+                    }}
+                  >
+                    {member.status === 'active' ? 'Suspend' : 'Restore'}
+                  </Button>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

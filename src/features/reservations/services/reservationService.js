@@ -1,7 +1,18 @@
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import {
+  addDoc,
+  collection,
+  doc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
 import { db, COLLECTIONS } from '@/lib/firebase';
 import { updateFoodListingStatus } from '@/features/food-listings/services/foodService';
 import { LISTING_STATUS } from '@/features/food-listings/constants/foodCategories';
+import { createNotification } from '@/features/notifications/services/notificationService';
 
 const STORAGE_KEY = 'shareaplate_reservations_v1';
 
@@ -43,8 +54,41 @@ function writeReservations(items) {
   }
 }
 
-export async function fetchReservations() {
-  return readReservations();
+export async function fetchReservations(user) {
+  const local = readReservations();
+  if (!user?.uid) return local;
+
+  try {
+    const q = query(
+      collection(db, COLLECTIONS.RESERVATIONS),
+      where('claimantId', '==', user.uid),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return local;
+
+    const remote = snap.docs
+      .map((item) => {
+        const data = item.data();
+        return {
+          id: item.id,
+          ...data,
+          createdAt:
+            typeof data.createdAt?.toDate === 'function'
+              ? data.createdAt.toDate().toISOString()
+              : data.createdAt || new Date().toISOString(),
+        };
+      })
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+    const merged = [
+      ...remote,
+      ...local.filter((l) => !remote.some((r) => r.id === l.id)),
+    ];
+    return merged;
+  } catch {
+    return local;
+  }
 }
 
 export async function claimFoodListing(listing, user) {
@@ -53,29 +97,43 @@ export async function claimFoodListing(listing, user) {
   }
 
   const pickupCode = `SAP-${Math.floor(100 + Math.random() * 900)}`;
-  const reservation = {
-    id: `res-${Date.now()}`,
-    listingId: listing.id,
-    listingTitle: listing.title,
-    donorName: listing.donorName,
-    neighborhood: listing.neighborhood,
+  const firestorePayload = {
+    listingId: String(listing.id),
+    listingTitle: String(listing.title || 'Community Meal'),
+    donorName: String(listing.donorName || 'Community Donor'),
     claimantId: user?.uid || 'local-user',
-    claimantName: user?.displayName || user?.email?.split('@')[0] || 'Neighborhood Member',
-    status: 'confirmed',
+    claimantName:
+      user?.displayName || user?.email?.split('@')[0] || 'Neighborhood Member',
     pickupCode,
-    createdAt: new Date().toISOString(),
+    status: 'confirmed',
   };
 
+  let createdId = `res-${Date.now()}`;
   try {
     if (user?.uid) {
-      await addDoc(collection(db, COLLECTIONS.RESERVATIONS), {
-        ...reservation,
+      const docRef = await addDoc(collection(db, COLLECTIONS.RESERVATIONS), {
+        ...firestorePayload,
         createdAt: serverTimestamp(),
+      });
+      createdId = docRef.id;
+
+      await createNotification({
+        userId: user.uid,
+        type: 'reservation',
+        title: `Pickup confirmed for ${firestorePayload.listingTitle}`,
+        message: `${firestorePayload.donorName} confirmed your pickup code ${pickupCode}.`,
       });
     }
   } catch {
     // Local fallback
   }
+
+  const reservation = {
+    id: createdId,
+    ...firestorePayload,
+    neighborhood: listing.neighborhood || '',
+    createdAt: new Date().toISOString(),
+  };
 
   await updateFoodListingStatus(listing.id, LISTING_STATUS.RESERVED);
   const next = [reservation, ...readReservations()];
@@ -84,6 +142,12 @@ export async function claimFoodListing(listing, user) {
 }
 
 export async function updateReservationStatus(reservationId, status) {
+  try {
+    await updateDoc(doc(db, COLLECTIONS.RESERVATIONS, reservationId), { status });
+  } catch {
+    // Update local copy regardless
+  }
+
   const current = readReservations();
   const target = current.find((item) => item.id === reservationId);
   const next = current.map((item) =>
