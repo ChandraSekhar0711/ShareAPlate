@@ -48,6 +48,10 @@ export async function fetchReservations() {
 }
 
 export async function claimFoodListing(listing, user) {
+  if (user?.uid && listing?.donorId && listing.donorId === user.uid) {
+    throw new Error('You cannot claim your own food listing.');
+  }
+
   const pickupCode = `SAP-${Math.floor(100 + Math.random() * 900)}`;
   const reservation = {
     id: `res-${Date.now()}`,

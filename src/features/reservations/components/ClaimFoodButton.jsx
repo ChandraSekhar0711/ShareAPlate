@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import { LISTING_STATUS } from '@/features/food-listings/constants/foodCategories';
 import { useReservations } from '../hooks/useReservations';
 
@@ -13,14 +14,19 @@ export function ClaimFoodButton({
   onClaimed,
   size = 'sm',
   className = '',
-  buttonDisabled = false
+  buttonDisabled = false,
 }) {
+  const { user, profile } = useAuth();
   const { claimFood } = useReservations();
   const [claiming, setClaiming] = useState(false);
 
+  const currentUserId = user?.uid || profile?.uid;
+  const isOwnListing = Boolean(
+    currentUserId && listing?.donorId && currentUserId === listing.donorId
+  );
   const isAvailable = listing.status === LISTING_STATUS.AVAILABLE;
 
-  const isButtonDisabled = buttonDisabled || claiming || !isAvailable;
+  const isButtonDisabled = buttonDisabled || isOwnListing || claiming || !isAvailable;
 
   const handleClaim = async (e) => {
     e.stopPropagation();
@@ -36,8 +42,8 @@ export function ClaimFoodButton({
       );
 
       if (onClaimed) onClaimed(reservation);
-    } catch {
-      toast.error('Unable to reserve this listing right now.');
+    } catch (err) {
+      toast.error(err?.message || 'Unable to reserve this listing right now.');
     } finally {
       setClaiming(false);
     }
@@ -64,6 +70,7 @@ export function ClaimFoodButton({
       size={size}
       onClick={handleClaim}
       disabled={isButtonDisabled}
+      title={isOwnListing ? 'You cannot claim your own listing' : undefined}
       className={`whitespace-nowrap ${className}`}
     >
       {claiming ? 'Reserving...' : 'Claim Pickup'}

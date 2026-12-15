@@ -68,7 +68,12 @@ export default function DashboardOverviewPage() {
 
         <div className="grid md:grid-cols-3 gap-5">
           {availableListings.map((item) => (
-            <FoodCard key={item.id} listing={item} onClaimed={refresh} />
+            <FoodCard
+              key={item.id}
+              listing={item}
+              onClaimed={refresh}
+              donorId={item.donorId}
+            />
           ))}
         </div>
       </section>

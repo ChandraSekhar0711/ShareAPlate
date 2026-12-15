@@ -5,9 +5,17 @@ import { ImageWithFallback } from '@/assets/ImageWithFallback';
 import { formatPickupWindow, formatRelativeTime } from '@/lib/utils/dateUtils';
 import { getCategoryLabel } from '../constants/foodCategories';
 import { ClaimFoodButton } from '@/features/reservations/components/ClaimFoodButton';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 
 export function FoodDetails({ listing, onClose, onClaimed }) {
+  const { user, profile } = useAuth();
+
   if (!listing) return null;
+
+  const currentUserId = user?.uid || profile?.uid;
+  const isDonor = Boolean(
+    currentUserId && listing?.donorId && currentUserId === listing.donorId
+  );
 
   return (
     <div
@@ -100,6 +108,7 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
             <ClaimFoodButton
               listing={listing}
               size="default"
+              buttonDisabled={isDonor}
               onClaimed={(res) => {
                 if (onClaimed) onClaimed(res);
                 onClose();

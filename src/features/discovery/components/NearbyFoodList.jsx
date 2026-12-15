@@ -5,8 +5,12 @@ import { formatDistance } from '../utils/distanceCalculator';
 import { formatPickupWindow } from '@/lib/utils/dateUtils';
 import { ClaimFoodButton } from '@/features/reservations/components/ClaimFoodButton';
 import { EmptyState } from '@/components/common/EmptyState';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 
 export function NearbyFoodList({ listings, selectedId, onSelect, onClaimed }) {
+  const { user, profile } = useAuth();
+  const currentUserId = user?.uid || profile?.uid;
+
   if (!listings.length) {
     return (
       <EmptyState
@@ -21,6 +25,9 @@ export function NearbyFoodList({ listings, selectedId, onSelect, onClaimed }) {
     <div className="space-y-3 w-full">
       {listings.map((item) => {
         const selected = selectedId === item.id;
+        const isDonor = Boolean(
+          currentUserId && item?.donorId && currentUserId === item.donorId
+        );
         return (
           <div
             key={item.id}
@@ -49,7 +56,12 @@ export function NearbyFoodList({ listings, selectedId, onSelect, onClaimed }) {
                 <span className="truncate">By {formatPickupWindow(item.bestBefore)}</span>
               </p>
               <div className="shrink-0">
-                <ClaimFoodButton listing={item} onClaimed={onClaimed} size="sm" />
+                <ClaimFoodButton
+                  listing={item}
+                  onClaimed={onClaimed}
+                  size="sm"
+                  buttonDisabled={isDonor}
+                />
               </div>
             </div>
           </div>
