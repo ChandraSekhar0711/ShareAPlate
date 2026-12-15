@@ -184,7 +184,7 @@ export function Sidebar({ mode = 'dashboard' }) {
 
   return (
     <>
-      <div className="lg:hidden sticky top-0 z-40 h-14 px-4 border-b border-border bg-background/95 backdrop-blur-sm flex items-center justify-between">
+      <div className="lg:hidden sticky top-0 z-40 w-full h-14 px-4 border-b border-border bg-background/95 backdrop-blur-sm flex items-center justify-between">
         <Link
           href={ROUTES.HOME}
           className="flex items-center gap-2 text-base font-display font-semibold text-foreground whitespace-nowrap"

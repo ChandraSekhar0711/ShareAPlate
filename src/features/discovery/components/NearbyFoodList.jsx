@@ -18,31 +18,36 @@ export function NearbyFoodList({ listings, selectedId, onSelect, onClaimed }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 w-full">
       {listings.map((item) => {
         const selected = selectedId === item.id;
         return (
           <div
             key={item.id}
             onClick={() => onSelect && onSelect(item)}
-            className={`rounded-xl border p-4 transition-colors cursor-pointer ${
+            className={`w-full rounded-xl border p-4 transition-colors cursor-pointer space-y-3 ${
               selected
                 ? 'border-primary bg-primary/5'
                 : 'border-border bg-card hover:border-foreground/25'
             }`}
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1 min-w-0">
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  {item.neighborhood} · {formatDistance(item.distanceMiles)} · {item.servings} servings
-                </p>
-                <h3 className="text-sm font-semibold text-foreground truncate">{item.title}</h3>
-                <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>
-                <p className="text-xs text-muted-foreground inline-flex items-center gap-1 pt-1 tabular-nums">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>Best before {formatPickupWindow(item.bestBefore)}</span>
-                </p>
-              </div>
+            <div className="space-y-1.5 min-w-0">
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {item.neighborhood} · {formatDistance(item.distanceMiles)} · {item.servings} servings
+              </p>
+              <h3 className="text-sm font-semibold text-foreground leading-snug">
+                {item.title}
+              </h3>
+              <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                {item.description}
+              </p>
+            </div>
+
+            <div className="pt-3 border-t border-border flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground inline-flex items-center gap-1.5 tabular-nums min-w-0">
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">By {formatPickupWindow(item.bestBefore)}</span>
+              </p>
               <div className="shrink-0">
                 <ClaimFoodButton listing={item} onClaimed={onClaimed} size="sm" />
               </div>

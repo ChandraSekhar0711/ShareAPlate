@@ -80,8 +80,8 @@ export default function NearbyFoodPage() {
       {loading ? (
         <Loading label="Loading nearby food map" rows={2} />
       ) : (
-        <div className="grid lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-7">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full">
+          <div className="min-w-0 w-full lg:col-span-7">
             <FoodMap
               center={location}
               listings={listings}
@@ -90,7 +90,7 @@ export default function NearbyFoodPage() {
               onSelectListing={setSelectedListing}
             />
           </div>
-          <div className="lg:col-span-5">
+          <div className="min-w-0 w-full lg:col-span-5">
             <NearbyFoodList
               listings={listings}
               selectedId={selectedListing?.id}
