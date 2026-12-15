@@ -140,7 +140,7 @@ export async function saveUserProfile(firebaseUser, updates) {
   return next;
 }
 
-export async function getUserMetrics(userId) {
+export async function getUserClaimedMetrics(userId) {
   try {
     const reservationsRef = collection(
       db,
@@ -150,6 +150,33 @@ export async function getUserMetrics(userId) {
     const q = query(
       reservationsRef,
       where("claimantId", "==", userId)
+    );
+
+    const snap = await getDocs(q);
+
+    const reservations = snap.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+
+    return reservations;
+
+  } catch (error) {
+    console.error("Error fetching user metrics:", error);
+    return null;
+  }
+}
+
+export async function getUserDonatedMetrics(userId) {
+  try {
+    const reservationsRef = collection(
+      db,
+      COLLECTIONS.FOOD_LISTINGS
+    );
+
+    const q = query(
+      reservationsRef,
+      where("donorId", "==", userId)
     );
 
     const snap = await getDocs(q);

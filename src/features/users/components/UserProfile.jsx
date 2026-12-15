@@ -11,7 +11,8 @@ import { getRoleLabel, ROLE_OPTIONS } from '@/lib/constants/roles';
 import { Loading } from '@/components/common/Loading';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { VerificationBadge } from './VerificationBadge';
-import { getUserMetrics } from '../services/userService';
+import { getUserClaimedMetrics, getUserDonatedMetrics, getUserMetrics } from '../services/userService';
+import { promise } from 'zod';
 
 export function UserProfile() {
   const { profile, loading, saving, updateUserProfile } = useUserProfile();
@@ -39,9 +40,13 @@ export function UserProfile() {
   useEffect( ()=>{
     console.log("profile",userId)
     async function fetchUserMetrics(userId) {
-
-        const userMetrics = await getUserMetrics(userId);
-        setMetrics({...metrics,mealsClaimed:userMetrics.length});
+        const userClaimedMetrics = await getUserClaimedMetrics(userId);
+        const userDonatedMetrics = await getUserDonatedMetrics(userId);
+        setMetrics({
+            ...metrics,
+            mealsClaimed: userClaimedMetrics.length,
+            mealsShared: userDonatedMetrics.length
+        });
     }
     fetchUserMetrics(userId);
   },[userId])
