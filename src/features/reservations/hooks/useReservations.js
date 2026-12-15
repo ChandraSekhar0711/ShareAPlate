@@ -17,9 +17,12 @@ export function useReservations() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const items = await fetchReservations(user);
-    setReservations(items);
-    setLoading(false);
+    try {
+      const items = await fetchReservations(user);
+      setReservations(items);
+    } finally {
+      setLoading(false);
+    }
   }, [user]);
 
   useEffect(() => {
@@ -49,9 +52,17 @@ export function useReservations() {
     return created;
   };
 
-  const changeStatus = async (reservationId, status) => {
-    const updated = await updateReservationStatus(reservationId, status);
-    setReservations(updated);
+  const changeStatus = async (reservationId, status, listingId = null) => {
+    const targetListingId =
+      listingId ||
+      reservations.find((item) => item.id === reservationId)?.listingId ||
+      null;
+    await updateReservationStatus(reservationId, status, targetListingId);
+    setReservations((prev) =>
+      prev.map((item) =>
+        item.id === reservationId ? { ...item, status } : item
+      )
+    );
   };
 
   return {

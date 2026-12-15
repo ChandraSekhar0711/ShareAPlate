@@ -13,52 +13,61 @@ import {
 } from 'recharts';
 
 export function ImpactCharts({ monthlyHistory = [], categoryBreakdown = [] }) {
+  const hasMonthlyData = monthlyHistory.some((item) => (item.meals || 0) > 0);
+  const hasCategoryData = categoryBreakdown.length > 0;
+
   return (
     <div className="grid lg:grid-cols-12 gap-6">
       <div className="lg:col-span-7 rounded-xl border border-border bg-card p-6 space-y-4">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Monthly Meals Rescued</h3>
+          <h3 className="text-base font-semibold text-foreground">Monthly Meals Shared</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Completed neighborhood pickups over the last 6 months
+            Servings shared across neighborhoods over the last 6 months
           </p>
         </div>
         <div className="h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={monthlyHistory} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-              <XAxis
-                dataKey="month"
-                tick={{ fontSize: 12 }}
-                className="fill-muted-foreground"
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                tick={{ fontSize: 12 }}
-                className="fill-muted-foreground"
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'var(--popover)',
-                  borderColor: 'var(--border)',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  color: 'var(--popover-foreground)',
-                }}
-              />
-              <Area
-                type="monotone"
-                dataKey="meals"
-                name="Meals Shared"
-                stroke="#d97706"
-                fill="#d97706"
-                fillOpacity={0.16}
-                strokeWidth={2}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+          {hasMonthlyData ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={monthlyHistory} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                <XAxis
+                  dataKey="month"
+                  tick={{ fontSize: 12 }}
+                  className="fill-muted-foreground"
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 12 }}
+                  className="fill-muted-foreground"
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--popover)',
+                    borderColor: 'var(--border)',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    color: 'var(--popover-foreground)',
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="meals"
+                  name="Meals Shared"
+                  stroke="#d97706"
+                  fill="#d97706"
+                  fillOpacity={0.16}
+                  strokeWidth={2}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-full flex items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground text-center px-4">
+              No meal activity recorded in the last 6 months yet.
+            </div>
+          )}
         </div>
       </div>
 
@@ -70,41 +79,48 @@ export function ImpactCharts({ monthlyHistory = [], categoryBreakdown = [] }) {
           </p>
         </div>
         <div className="h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={categoryBreakdown}
-              layout="vertical"
-              margin={{ top: 4, right: 16, left: 20, bottom: 0 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} className="stroke-border" />
-              <XAxis
-                type="number"
-                tick={{ fontSize: 12 }}
-                className="fill-muted-foreground"
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                type="category"
-                dataKey="category"
-                width={105}
-                tick={{ fontSize: 12 }}
-                className="fill-muted-foreground"
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'var(--popover)',
-                  borderColor: 'var(--border)',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  color: 'var(--popover-foreground)',
-                }}
-              />
-              <Bar dataKey="share" name="Share %" fill="#4c8660" radius={[0, 4, 4, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          {hasCategoryData ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={categoryBreakdown}
+                layout="vertical"
+                margin={{ top: 4, right: 16, left: 20, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} className="stroke-border" />
+                <XAxis
+                  type="number"
+                  domain={[0, 100]}
+                  tick={{ fontSize: 12 }}
+                  className="fill-muted-foreground"
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  type="category"
+                  dataKey="category"
+                  width={105}
+                  tick={{ fontSize: 12 }}
+                  className="fill-muted-foreground"
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--popover)',
+                    borderColor: 'var(--border)',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    color: 'var(--popover-foreground)',
+                  }}
+                />
+                <Bar dataKey="share" name="Share %" fill="#4c8660" radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-full flex items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground text-center px-4">
+              Category breakdown will appear once food listings are posted.
+            </div>
+          )}
         </div>
       </div>
     </div>

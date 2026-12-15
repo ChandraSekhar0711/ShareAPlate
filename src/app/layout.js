@@ -2,6 +2,7 @@ import { Plus_Jakarta_Sans, Fraunces, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { MapsQuotaBanner } from '@/components/common/MapsQuotaBanner';
 import { Toaster } from 'sonner';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -44,6 +45,7 @@ export default function RootLayout({ children }) {
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">
         <ThemeProvider>
           <AuthProvider>
+            <MapsQuotaBanner />
             {children}
             <Toaster position="bottom-right" richColors />
           </AuthProvider>

@@ -9,10 +9,10 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import Cookies from 'js-cookie';
-import { auth, db, googleProvider, appleProvider, COLLECTIONS } from '@/lib/firebase';
+import { auth, googleProvider, appleProvider } from '@/lib/firebase';
 import { ROLES } from '@/lib/constants/roles';
+import { ensureUserDocument } from '@/features/users/services/userService';
 
 export function getAuthErrorMessage(code) {
   switch (code) {
@@ -40,6 +40,13 @@ export async function loginWithEmail({ email, password, rememberMe = true }) {
   const credential = await signInWithEmailAndPassword(auth, email, password);
   const token = await credential.user.getIdToken();
   Cookies.set('firebase-auth-token', token, rememberMe ? { expires: 7 } : undefined);
+
+  try {
+    await ensureUserDocument(credential.user);
+  } catch (err) {
+    console.error('Unable to sync Firestore user profile on login:', err);
+  }
+
   return credential.user;
 }
 
@@ -52,32 +59,19 @@ export async function registerWithEmail({
   role = ROLES.DONOR,
 }) {
   const credential = await createUserWithEmailAndPassword(auth, email, password);
-  const displayName = `${firstName} ${lastName}`.trim();
+  const displayName = `${firstName} ${lastName}`.trim() || email.split('@')[0];
 
   await updateProfile(credential.user, { displayName });
   const token = await credential.user.getIdToken();
   Cookies.set('firebase-auth-token', token, { expires: 7 });
 
-  try {
-    await setDoc(
-      doc(db, COLLECTIONS.USERS, credential.user.uid),
-      {
-        uid: credential.user.uid,
-        displayName,
-        email,
-        role,
-        neighborhood: neighborhood || 'Local Community',
-        bio: '',
-        verified: false,
-        mealsShared: 0,
-        mealsClaimed: 0,
-        createdAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
-  } catch {
-    // Firestore profile creation is non-blocking during registration
-  }
+  await ensureUserDocument(credential.user, {
+    displayName,
+    email,
+    role,
+    neighborhood: String(neighborhood || '').trim(),
+    bio: '',
+  });
 
   return credential.user;
 }
@@ -90,27 +84,9 @@ export async function signInWithProvider(providerName, rememberMe = true) {
   Cookies.set('firebase-auth-token', token, rememberMe ? { expires: 7 } : undefined);
 
   try {
-    const userRef = doc(db, COLLECTIONS.USERS, credential.user.uid);
-    const snap = await getDoc(userRef);
-    if (!snap.exists()) {
-      await setDoc(userRef, {
-        uid: credential.user.uid,
-        displayName:
-          credential.user.displayName ||
-          credential.user.email?.split('@')[0] ||
-          'Community Neighbor',
-        email: credential.user.email || '',
-        role: ROLES.DONOR,
-        neighborhood: 'Local Community',
-        bio: '',
-        verified: false,
-        mealsShared: 0,
-        mealsClaimed: 0,
-        createdAt: serverTimestamp(),
-      });
-    }
-  } catch {
-    // Non-blocking profile bootstrap
+    await ensureUserDocument(credential.user);
+  } catch (err) {
+    console.error('Unable to sync Firestore user profile on provider sign-in:', err);
   }
 
   return credential.user;

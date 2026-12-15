@@ -31,16 +31,21 @@ export function useAdminData() {
   const load = useCallback(async () => {
     setUsersLoading(true);
     setReportsLoading(true);
-    const [u, r] = await Promise.all([fetchAdminUsers(), fetchAdminReports()]);
-    setUsers(u);
-    setReports(r);
-    setUsersLoading(false);
-    setReportsLoading(false);
+    try {
+      const [u, r] = await Promise.all([fetchAdminUsers(), fetchAdminReports()]);
+      setUsers(u);
+      setReports(r);
+    } finally {
+      setUsersLoading(false);
+      setReportsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     if (authLoading) return undefined;
     if (!userId) {
+      setUsers([]);
+      setReports([]);
       setUsersLoading(false);
       setReportsLoading(false);
       return undefined;
@@ -80,18 +85,26 @@ export function useAdminData() {
   }, [load, refreshListings]);
 
   const onToggleVerify = async (targetUserId) => {
-    const next = await toggleUserVerification(targetUserId);
-    setUsers(next);
+    const existing = users.find((u) => u.id === targetUserId);
+    const nextVerified = await toggleUserVerification(targetUserId, existing?.verified);
+    setUsers((prev) =>
+      prev.map((u) => (u.id === targetUserId ? { ...u, verified: nextVerified } : u))
+    );
   };
 
   const onToggleSuspend = async (targetUserId) => {
-    const next = await toggleUserStatus(targetUserId);
-    setUsers(next);
+    const existing = users.find((u) => u.id === targetUserId);
+    const nextStatus = await toggleUserStatus(targetUserId, existing?.status);
+    setUsers((prev) =>
+      prev.map((u) => (u.id === targetUserId ? { ...u, status: nextStatus } : u))
+    );
   };
 
   const onResolveReport = async (reportId, resolution) => {
-    const next = await resolveAdminReport(reportId, resolution);
-    setReports(next);
+    const nextStatus = await resolveAdminReport(reportId, resolution);
+    setReports((prev) =>
+      prev.map((r) => (r.id === reportId ? { ...r, status: nextStatus } : r))
+    );
   };
 
   return {

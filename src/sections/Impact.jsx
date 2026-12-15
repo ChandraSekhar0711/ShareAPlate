@@ -1,16 +1,34 @@
+'use client';
+
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ImageWithFallback } from '@/assets/ImageWithFallback';
 import { ROUTES } from '@/lib/constants/routes';
-
-const METRICS = [
-  { label: 'Estimated CO2 Prevented', value: '6.1 tons', detail: 'Equivalent to 15,200 miles not driven' },
-  { label: 'Average Pickup Window', value: '42 min', detail: 'Median time from listing to claimed' },
-  { label: 'Successful Handoff Rate', value: '96.4%', detail: 'Verified by donor & recipient check-ins' },
-];
+import { useImpactMetrics } from '@/features/impact/hooks/useImpactMetrics';
 
 export function Impact() {
+  const { metrics } = useImpactMetrics();
+  const totals = metrics?.totals || {};
+
+  const liveMetrics = [
+    {
+      label: 'Estimated CO2 Prevented',
+      value: `${(totals.co2AvoidedKg || 0).toLocaleString()} kg`,
+      detail: 'Calculated from live rescued surplus food weight',
+    },
+    {
+      label: 'Completed Pickups',
+      value: (totals.completedListings || 0).toLocaleString(),
+      detail: 'Listings marked completed across the community',
+    },
+    {
+      label: 'Successful Handoff Rate',
+      value: `${totals.handoffRate || 0}%`,
+      detail: 'Completed pickups out of claimed listings',
+    },
+  ];
+
   return (
     <section id="impact" className="border-b border-border bg-background">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20">
@@ -38,7 +56,7 @@ export function Impact() {
             </div>
 
             <div className="divide-y divide-border border-y border-border">
-              {METRICS.map((item) => (
+              {liveMetrics.map((item) => (
                 <div key={item.label} className="py-4 flex items-baseline justify-between gap-4">
                   <div>
                     <p className="text-sm font-medium text-foreground">{item.label}</p>

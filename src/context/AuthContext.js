@@ -4,7 +4,10 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { auth, db, COLLECTIONS } from '@/lib/firebase';
-import { ROLES } from '@/lib/constants/roles';
+import {
+  buildBaseProfile,
+  ensureUserDocument,
+} from '@/features/users/services/userService';
 
 const AuthContext = createContext({
   user: null,
@@ -13,26 +16,19 @@ const AuthContext = createContext({
   refreshProfile: async () => {},
 });
 
-function buildFallbackProfile(firebaseUser) {
-  return {
-    uid: firebaseUser.uid,
-    email: firebaseUser.email || '',
-    displayName:
-      firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Neighbor',
-    photoURL: firebaseUser.photoURL || '',
-    role: ROLES.DONOR,
-    neighborhood: 'Downtown District',
-    bio: '',
-    verified: false,
-    mealsShared: 0,
-    mealsClaimed: 0,
-  };
-}
-
 function normalizeUserData(fallbackProfile, data) {
   return {
     ...fallbackProfile,
     ...data,
+    uid: data.uid || fallbackProfile.uid,
+    displayName: String(data.displayName || '').trim() || fallbackProfile.displayName,
+    email: data.email || fallbackProfile.email,
+    role: data.role || fallbackProfile.role,
+    neighborhood: typeof data.neighborhood === 'string' ? data.neighborhood : '',
+    bio: typeof data.bio === 'string' ? data.bio : '',
+    verified: Boolean(data.verified),
+    mealsShared: Number(data.mealsShared) || 0,
+    mealsClaimed: Number(data.mealsClaimed) || 0,
     createdAt:
       typeof data.createdAt?.toDate === 'function'
         ? data.createdAt.toDate().toISOString()
@@ -51,7 +47,7 @@ export function AuthProvider({ children }) {
       return;
     }
 
-    const fallbackProfile = buildFallbackProfile(firebaseUser);
+    const fallbackProfile = buildBaseProfile(firebaseUser);
     try {
       const snap = await getDoc(doc(db, COLLECTIONS.USERS, firebaseUser.uid));
       if (snap.exists()) {
@@ -81,14 +77,30 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      const fallbackProfile = buildFallbackProfile(currentUser);
+      const fallbackProfile = buildBaseProfile(currentUser);
       const userRef = doc(db, COLLECTIONS.USERS, currentUser.uid);
+      let didEnsureDoc = false;
 
       unsubscribeProfile = onSnapshot(
         userRef,
         (snap) => {
-          if (snap.exists()) {
-            setProfile(normalizeUserData(fallbackProfile, snap.data()));
+          const data = snap.exists() ? snap.data() || {} : null;
+          const missingFields =
+            !snap.exists() ||
+            !data?.uid ||
+            !data?.displayName ||
+            !data?.role ||
+            typeof data?.verified !== 'boolean';
+
+          if (missingFields && !didEnsureDoc) {
+            didEnsureDoc = true;
+            ensureUserDocument(currentUser).catch((err) => {
+              console.error('Error initializing Firestore user profile:', err);
+            });
+          }
+
+          if (data) {
+            setProfile(normalizeUserData(fallbackProfile, data));
           } else {
             setProfile(fallbackProfile);
           }

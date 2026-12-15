@@ -39,10 +39,16 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
               className={`font-medium ${
                 isAvailable
                   ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-amber-600 dark:text-amber-400'
+                  : listing.status === LISTING_STATUS.COMPLETED
+                    ? 'text-muted-foreground'
+                    : 'text-amber-600 dark:text-amber-400'
               }`}
             >
-              {isAvailable ? 'Available' : 'Reserved'}
+              {isAvailable
+                ? 'Available'
+                : listing.status === LISTING_STATUS.COMPLETED
+                  ? 'Completed'
+                  : 'Reserved'}
             </span>
           </div>
 

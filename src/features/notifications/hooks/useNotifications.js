@@ -33,13 +33,15 @@ export function useNotifications() {
   }, [userId, authLoading]);
 
   const markRead = async (id) => {
-    const updated = await markNotificationRead(id);
-    setNotifications(updated);
+    await markNotificationRead(id);
+    setNotifications((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, read: true } : item))
+    );
   };
 
   const markAllRead = async () => {
-    const updated = await markAllNotificationsRead(userId);
-    setNotifications(updated);
+    await markAllNotificationsRead(userId);
+    setNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
   };
 
   const unreadCount = notifications.filter((item) => !item.read).length;

@@ -77,8 +77,22 @@ export function UserProfile() {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    await updateUserProfile(formState);
-    toast.success('Profile preferences updated.');
+    const trimmedName = formState.displayName.trim();
+    if (!trimmedName) {
+      toast.error('Please enter your display name.');
+      return;
+    }
+    try {
+      await updateUserProfile({
+        ...formState,
+        displayName: trimmedName,
+        neighborhood: formState.neighborhood.trim(),
+        bio: formState.bio.trim(),
+      });
+      toast.success('Profile preferences saved.');
+    } catch (err) {
+      toast.error(err?.message || 'Unable to save profile changes. Please try again.');
+    }
   };
 
   return (

@@ -76,10 +76,18 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create: if isOwner(uid) && isValidUser(request.resource.data, uid)
         && request.resource.data.role != 'admin' && request.resource.data.verified == false;
-      allow update: if (isOwner(uid) && request.resource.data.uid == uid
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.verified == resource.data.verified)
-        || isAdmin();
+      allow update: if (
+        isOwner(uid)
+        && isValidUser(request.resource.data, uid)
+        && (
+          request.resource.data.role in ['donor', 'recipient', 'volunteer']
+          || ('role' in resource.data && request.resource.data.role == resource.data.role)
+        )
+        && (
+          request.resource.data.verified == false
+          || ('verified' in resource.data && request.resource.data.verified == resource.data.verified)
+        )
+      ) || isAdmin();
       allow delete: if isAdmin();
     }
 

@@ -7,9 +7,12 @@ import { ImageWithFallback } from '@/assets/ImageWithFallback';
 import { ROUTES } from '@/lib/constants/routes';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { buildLoginRedirectUrl } from '@/features/auth/utils/redirectUtils';
+import { useImpactMetrics } from '@/features/impact/hooks/useImpactMetrics';
 
 export function Hero() {
   const { user } = useAuth();
+  const { metrics } = useImpactMetrics();
+  const totals = metrics?.totals || {};
   const donateHref = user ? ROUTES.DONATE : buildLoginRedirectUrl(ROUTES.DONATE);
   const nearbyHref = user ? ROUTES.NEARBY : buildLoginRedirectUrl(ROUTES.NEARBY);
 
@@ -56,25 +59,25 @@ export function Hero() {
         <div className="mt-14 pt-8 border-t border-border grid grid-cols-2 lg:grid-cols-4 gap-8">
           <div>
             <p className="font-mono text-2xl sm:text-3xl font-medium tabular-nums text-foreground">
-              3,247
+              {(totals.mealsShared || 0).toLocaleString()}
             </p>
-            <p className="text-sm text-muted-foreground mt-1">Meals shared in 2026</p>
+            <p className="text-sm text-muted-foreground mt-1">Meals shared</p>
           </div>
           <div>
             <p className="font-mono text-2xl sm:text-3xl font-medium tabular-nums text-foreground">
-              4,890 lbs
+              {(totals.foodRescuedLbs || 0).toLocaleString()} lbs
             </p>
             <p className="text-sm text-muted-foreground mt-1">Surplus food rescued</p>
           </div>
           <div>
             <p className="font-mono text-2xl sm:text-3xl font-medium tabular-nums text-foreground">
-              186
+              {(totals.activeNeighbors || 0).toLocaleString()}
             </p>
-            <p className="text-sm text-muted-foreground mt-1">Verified local helpers</p>
+            <p className="text-sm text-muted-foreground mt-1">Active community donors</p>
           </div>
           <div>
             <p className="font-mono text-2xl sm:text-3xl font-medium tabular-nums text-foreground">
-              12
+              {(totals.activeNeighborhoods || 0).toLocaleString()}
             </p>
             <p className="text-sm text-muted-foreground mt-1">Active neighborhoods</p>
           </div>

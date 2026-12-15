@@ -1,35 +1,111 @@
 import { fetchFoodListings } from '@/features/food-listings/services/foodService';
+import { getCategoryLabel, LISTING_STATUS } from '@/features/food-listings/constants/foodCategories';
 
-const MONTHLY_HISTORY = [
-  { month: 'Jul', meals: 410, weightLbs: 615, co2Kg: 760 },
-  { month: 'Aug', meals: 468, weightLbs: 702, co2Kg: 870 },
-  { month: 'Sep', meals: 520, weightLbs: 780, co2Kg: 965 },
-  { month: 'Oct', meals: 590, weightLbs: 885, co2Kg: 1095 },
-  { month: 'Nov', meals: 642, weightLbs: 963, co2Kg: 1190 },
-  { month: 'Dec', meals: 617, weightLbs: 945, co2Kg: 1170 },
-];
-
-const CATEGORY_BREAKDOWN = [
-  { category: 'Prepared Meals', share: 42 },
-  { category: 'Fresh Produce', share: 28 },
-  { category: 'Bakery & Bread', share: 16 },
-  { category: 'Pantry Staples', share: 9 },
-  { category: 'Snacks & Drinks', share: 5 },
-];
+function buildLastSixMonthBuckets(now = new Date()) {
+  const buckets = [];
+  for (let offset = 5; offset >= 0; offset -= 1) {
+    const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    const month = date.toLocaleDateString('en-US', { month: 'short' });
+    buckets.push({ key, month, meals: 0, weightLbs: 0, co2Kg: 0 });
+  }
+  return buckets;
+}
 
 export function buildImpactMetrics(listings = []) {
-  const activeServings = listings.reduce((sum, item) => sum + (Number(item.servings) || 0), 0);
-  const activeWeight = listings.reduce((sum, item) => sum + (Number(item.weightLbs) || 0), 0);
+  const safeListings = Array.isArray(listings) ? listings : [];
+
+  const totalServings = safeListings.reduce(
+    (sum, item) => sum + (Number(item.servings) || 0),
+    0
+  );
+  const totalWeight = safeListings.reduce(
+    (sum, item) => sum + (Number(item.weightLbs) || 0),
+    0
+  );
+
+  const uniqueDonors = new Set(
+    safeListings.map((item) => item.donorId).filter(Boolean)
+  );
+  const uniqueNeighborhoods = new Set(
+    safeListings
+      .map((item) => String(item.neighborhood || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  const completedCount = safeListings.filter(
+    (item) => item.status === LISTING_STATUS.COMPLETED
+  ).length;
+  const claimedOrCompletedCount = safeListings.filter(
+    (item) =>
+      item.status === LISTING_STATUS.COMPLETED ||
+      item.status === LISTING_STATUS.RESERVED
+  ).length;
+
+  const buckets = buildLastSixMonthBuckets();
+  const bucketLookup = {};
+  buckets.forEach((b) => {
+    bucketLookup[b.key] = b;
+  });
+
+  safeListings.forEach((item) => {
+    const createdDate = item.createdAt ? new Date(item.createdAt) : null;
+    if (!createdDate || Number.isNaN(createdDate.getTime())) return;
+    const key = `${createdDate.getFullYear()}-${String(
+      createdDate.getMonth() + 1
+    ).padStart(2, '0')}`;
+    const bucket = bucketLookup[key];
+    if (!bucket) return;
+    const servings = Number(item.servings) || 0;
+    const weight = Number(item.weightLbs) || 0;
+    bucket.meals += servings;
+    bucket.weightLbs = Math.round((bucket.weightLbs + weight) * 10) / 10;
+    bucket.co2Kg = Math.round(bucket.weightLbs * 1.24);
+  });
+
+  const categoryCounts = {};
+  safeListings.forEach((item) => {
+    const label = getCategoryLabel(item.category || 'prepared-meals');
+    categoryCounts[label] = (categoryCounts[label] || 0) + 1;
+  });
+
+  const totalListings = safeListings.length;
+  const categoryBreakdown =
+    totalListings > 0
+      ? Object.entries(categoryCounts)
+          .map(([category, count]) => ({
+            category,
+            count,
+            share: Math.round((count / totalListings) * 100),
+          }))
+          .sort((a, b) => b.count - a.count)
+      : [];
+
+  const roundedWeight = Math.round(totalWeight);
+  const co2AvoidedKg = Math.round(totalWeight * 1.24);
+  const handoffRate =
+    claimedOrCompletedCount > 0
+      ? Math.round((completedCount / claimedOrCompletedCount) * 100)
+      : 0;
 
   return {
     totals: {
-      mealsShared: 3247 + activeServings,
-      foodRescuedLbs: Math.round(4890 + activeWeight),
-      co2AvoidedKg: Math.round((4890 + activeWeight) * 1.24),
-      activeNeighbors: 186,
+      mealsShared: totalServings,
+      foodRescuedLbs: roundedWeight,
+      co2AvoidedKg,
+      activeNeighbors: uniqueDonors.size,
+      activeNeighborhoods: uniqueNeighborhoods.size,
+      completedListings: completedCount,
+      totalListings,
+      handoffRate,
     },
-    monthlyHistory: MONTHLY_HISTORY,
-    categoryBreakdown: CATEGORY_BREAKDOWN,
+    monthlyHistory: buckets.map(({ month, meals, weightLbs, co2Kg }) => ({
+      month,
+      meals,
+      weightLbs,
+      co2Kg,
+    })),
+    categoryBreakdown,
   };
 }
 

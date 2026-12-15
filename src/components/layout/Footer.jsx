@@ -38,11 +38,6 @@ export function Footer() {
                   Donate Surplus Food
                 </Link>
               </li>
-              <li>
-                <Link href={ROUTES.REQUESTS} className="hover:text-foreground transition-colors">
-                  Meal Requests
-                </Link>
-              </li>
             </ul>
           </div>
 

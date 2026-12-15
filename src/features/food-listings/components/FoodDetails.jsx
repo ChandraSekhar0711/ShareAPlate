@@ -111,7 +111,6 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
               buttonDisabled={isDonor}
               onClaimed={(res) => {
                 if (onClaimed) onClaimed(res);
-                onClose();
               }}
             />
           </div>
