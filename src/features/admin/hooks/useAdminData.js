@@ -1,19 +1,25 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import {
   fetchAdminReports,
   fetchAdminUsers,
   resolveAdminReport,
+  subscribeAdminReports,
+  subscribeAdminUsers,
   toggleUserStatus,
   toggleUserVerification,
 } from '../services/adminService';
 import { useFoodListings } from '@/features/food-listings/hooks/useFoodListings';
 
 export function useAdminData() {
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.uid || null;
   const [users, setUsers] = useState([]);
   const [reports, setReports] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [usersLoading, setUsersLoading] = useState(true);
+  const [reportsLoading, setReportsLoading] = useState(true);
   const {
     listings,
     loading: listingsLoading,
@@ -23,28 +29,63 @@ export function useAdminData() {
   } = useFoodListings();
 
   const load = useCallback(async () => {
-    setLoading(true);
+    setUsersLoading(true);
+    setReportsLoading(true);
     const [u, r] = await Promise.all([fetchAdminUsers(), fetchAdminReports()]);
     setUsers(u);
     setReports(r);
-    setLoading(false);
+    setUsersLoading(false);
+    setReportsLoading(false);
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (authLoading) return undefined;
+    if (!userId) {
+      setUsersLoading(false);
+      setReportsLoading(false);
+      return undefined;
+    }
+
+    setUsersLoading(true);
+    setReportsLoading(true);
+
+    const unsubscribeUsers = subscribeAdminUsers(
+      (data) => {
+        setUsers(data);
+        setUsersLoading(false);
+      },
+      () => {
+        setUsersLoading(false);
+      }
+    );
+
+    const unsubscribeReports = subscribeAdminReports(
+      (data) => {
+        setReports(data);
+        setReportsLoading(false);
+      },
+      () => {
+        setReportsLoading(false);
+      }
+    );
+
+    return () => {
+      unsubscribeUsers();
+      unsubscribeReports();
+    };
+  }, [userId, authLoading]);
 
   const refresh = useCallback(async () => {
     await Promise.all([load(), refreshListings()]);
   }, [load, refreshListings]);
 
-  const onToggleVerify = async (userId) => {
-    const next = await toggleUserVerification(userId);
+  const onToggleVerify = async (targetUserId) => {
+    const next = await toggleUserVerification(targetUserId);
     setUsers(next);
   };
 
-  const onToggleSuspend = async (userId) => {
-    const next = await toggleUserStatus(userId);
+  const onToggleSuspend = async (targetUserId) => {
+    const next = await toggleUserStatus(targetUserId);
     setUsers(next);
   };
 
@@ -57,7 +98,7 @@ export function useAdminData() {
     users,
     reports,
     listings,
-    loading: loading || listingsLoading,
+    loading: usersLoading || reportsLoading || listingsLoading,
     refresh,
     onToggleVerify,
     onToggleSuspend,

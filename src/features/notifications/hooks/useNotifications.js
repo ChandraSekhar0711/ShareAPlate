@@ -1,28 +1,36 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import {
-  fetchNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  subscribeNotifications,
 } from '../services/notificationService';
 
 export function useNotifications() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.uid || null;
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const items = await fetchNotifications(user?.uid);
-    setNotifications(items);
-    setLoading(false);
-  }, [user?.uid]);
-
   useEffect(() => {
-    load();
-  }, [load]);
+    if (authLoading) return undefined;
+
+    setLoading(true);
+    const unsubscribe = subscribeNotifications(
+      userId,
+      (items) => {
+        setNotifications(items);
+        setLoading(false);
+      },
+      () => {
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [userId, authLoading]);
 
   const markRead = async (id) => {
     const updated = await markNotificationRead(id);
@@ -30,7 +38,7 @@ export function useNotifications() {
   };
 
   const markAllRead = async () => {
-    const updated = await markAllNotificationsRead(user?.uid);
+    const updated = await markAllNotificationsRead(userId);
     setNotifications(updated);
   };
 

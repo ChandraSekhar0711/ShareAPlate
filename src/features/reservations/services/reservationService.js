@@ -4,6 +4,7 @@ import {
   doc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   updateDoc,
@@ -54,6 +55,18 @@ function writeReservations(items) {
   }
 }
 
+function normalizeReservationDoc(item) {
+  const data = item.data();
+  return {
+    id: item.id,
+    ...data,
+    createdAt:
+      typeof data.createdAt?.toDate === 'function'
+        ? data.createdAt.toDate().toISOString()
+        : data.createdAt || new Date().toISOString(),
+  };
+}
+
 export async function fetchReservations(user) {
   const local = readReservations();
   if (!user?.uid) return local;
@@ -68,27 +81,49 @@ export async function fetchReservations(user) {
     if (snap.empty) return local;
 
     const remote = snap.docs
-      .map((item) => {
-        const data = item.data();
-        return {
-          id: item.id,
-          ...data,
-          createdAt:
-            typeof data.createdAt?.toDate === 'function'
-              ? data.createdAt.toDate().toISOString()
-              : data.createdAt || new Date().toISOString(),
-        };
-      })
+      .map(normalizeReservationDoc)
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-    const merged = [
-      ...remote,
-      ...local.filter((l) => !remote.some((r) => r.id === l.id)),
-    ];
-    return merged;
+    return [...remote, ...local.filter((l) => !remote.some((r) => r.id === l.id))];
   } catch {
     return local;
   }
+}
+
+export function subscribeReservations(userId, onData, onError) {
+  if (!userId) {
+    onData(readReservations());
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, COLLECTIONS.RESERVATIONS),
+    where('claimantId', '==', userId),
+    limit(50)
+  );
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const local = readReservations();
+      if (snap.empty) {
+        onData(local);
+        return;
+      }
+      const remote = snap.docs
+        .map(normalizeReservationDoc)
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      const merged = [
+        ...remote,
+        ...local.filter((l) => !remote.some((r) => r.id === l.id)),
+      ];
+      onData(merged);
+    },
+    (err) => {
+      onData(readReservations());
+      if (onError) onError(err);
+    }
+  );
 }
 
 export async function claimFoodListing(listing, user) {

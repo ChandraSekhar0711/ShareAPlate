@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { auth, db, COLLECTIONS } from '@/lib/firebase';
 import { ROLES } from '@/lib/constants/roles';
 
@@ -12,6 +12,33 @@ const AuthContext = createContext({
   loading: true,
   refreshProfile: async () => {},
 });
+
+function buildFallbackProfile(firebaseUser) {
+  return {
+    uid: firebaseUser.uid,
+    email: firebaseUser.email || '',
+    displayName:
+      firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Neighbor',
+    photoURL: firebaseUser.photoURL || '',
+    role: ROLES.DONOR,
+    neighborhood: 'Downtown District',
+    bio: '',
+    verified: false,
+    mealsShared: 0,
+    mealsClaimed: 0,
+  };
+}
+
+function normalizeUserData(fallbackProfile, data) {
+  return {
+    ...fallbackProfile,
+    ...data,
+    createdAt:
+      typeof data.createdAt?.toDate === 'function'
+        ? data.createdAt.toDate().toISOString()
+        : data.createdAt || fallbackProfile.createdAt,
+  };
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -24,22 +51,11 @@ export function AuthProvider({ children }) {
       return;
     }
 
-    const fallbackProfile = {
-      uid: firebaseUser.uid,
-      email: firebaseUser.email || '',
-      displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Neighbor',
-      photoURL: firebaseUser.photoURL || '',
-      role: ROLES.DONOR,
-      neighborhood: 'Downtown District',
-      verified: true,
-      mealsShared: 14,
-      mealsClaimed: 5,
-    };
-
+    const fallbackProfile = buildFallbackProfile(firebaseUser);
     try {
       const snap = await getDoc(doc(db, COLLECTIONS.USERS, firebaseUser.uid));
       if (snap.exists()) {
-        setProfile({ ...fallbackProfile, ...snap.data() });
+        setProfile(normalizeUserData(fallbackProfile, snap.data()));
       } else {
         setProfile(fallbackProfile);
       }
@@ -49,13 +65,46 @@ export function AuthProvider({ children }) {
   };
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+    let unsubscribeProfile = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+      if (unsubscribeProfile) {
+        unsubscribeProfile();
+        unsubscribeProfile = null;
+      }
+
       setUser(currentUser);
-      await loadProfile(currentUser);
-      setLoading(false);
+
+      if (!currentUser) {
+        setProfile(null);
+        setLoading(false);
+        return;
+      }
+
+      const fallbackProfile = buildFallbackProfile(currentUser);
+      const userRef = doc(db, COLLECTIONS.USERS, currentUser.uid);
+
+      unsubscribeProfile = onSnapshot(
+        userRef,
+        (snap) => {
+          if (snap.exists()) {
+            setProfile(normalizeUserData(fallbackProfile, snap.data()));
+          } else {
+            setProfile(fallbackProfile);
+          }
+          setLoading(false);
+        },
+        () => {
+          setProfile(fallbackProfile);
+          setLoading(false);
+        }
+      );
     });
 
-    return () => unsubscribe();
+    return () => {
+      if (unsubscribeProfile) unsubscribeProfile();
+      unsubscribeAuth();
+    };
   }, []);
 
   const refreshProfile = async () => {

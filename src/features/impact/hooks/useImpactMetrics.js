@@ -1,22 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { getImpactMetrics } from '../services/impactService';
+import { useMemo } from 'react';
+import { useFoodListings } from '@/features/food-listings/hooks/useFoodListings';
+import { buildImpactMetrics } from '../services/impactService';
 
 export function useImpactMetrics() {
-  const [metrics, setMetrics] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { listings, loading, refresh } = useFoodListings();
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const data = await getImpactMetrics();
-    setMetrics(data);
-    setLoading(false);
-  }, []);
+  const metrics = useMemo(() => buildImpactMetrics(listings), [listings]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  return { metrics, loading, refresh: load };
+  return { metrics, loading, refresh };
 }

@@ -4,6 +4,7 @@ import {
   doc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   updateDoc,
@@ -63,6 +64,18 @@ function writeLocal(items) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
 }
 
+function normalizeNotificationDoc(item) {
+  const data = item.data();
+  return {
+    id: item.id,
+    ...data,
+    createdAt:
+      typeof data.createdAt?.toDate === 'function'
+        ? data.createdAt.toDate().toISOString()
+        : data.createdAt || new Date().toISOString(),
+  };
+}
+
 export async function fetchNotifications(userId) {
   const local = readLocal();
   if (!userId) return local;
@@ -77,17 +90,7 @@ export async function fetchNotifications(userId) {
     if (snap.empty) return local;
 
     const remote = snap.docs
-      .map((item) => {
-        const data = item.data();
-        return {
-          id: item.id,
-          ...data,
-          createdAt:
-            typeof data.createdAt?.toDate === 'function'
-              ? data.createdAt.toDate().toISOString()
-              : data.createdAt || new Date().toISOString(),
-        };
-      })
+      .map(normalizeNotificationDoc)
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     writeLocal(remote);
@@ -95,6 +98,38 @@ export async function fetchNotifications(userId) {
   } catch {
     return local;
   }
+}
+
+export function subscribeNotifications(userId, onData, onError) {
+  if (!userId) {
+    onData(readLocal());
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, COLLECTIONS.NOTIFICATIONS),
+    where('userId', '==', userId),
+    limit(50)
+  );
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      if (snap.empty) {
+        onData(readLocal());
+        return;
+      }
+      const remote = snap.docs
+        .map(normalizeNotificationDoc)
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      writeLocal(remote);
+      onData(remote);
+    },
+    (err) => {
+      onData(readLocal());
+      if (onError) onError(err);
+    }
+  );
 }
 
 export async function createNotification({ userId, type = 'reservation', title, message }) {

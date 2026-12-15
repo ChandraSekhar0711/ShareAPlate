@@ -1,5 +1,5 @@
 import { updateProfile } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, COLLECTIONS } from '@/lib/firebase';
 import { ROLES } from '@/lib/constants/roles';
 
@@ -28,35 +28,65 @@ function readLocalProfile() {
   }
 }
 
-export async function getUserProfile(firebaseUser) {
+function buildMergedBase(firebaseUser) {
   const local = readLocalProfile();
   if (!firebaseUser) return local;
-
-  const mergedBase = {
+  return {
     ...local,
     uid: firebaseUser.uid,
     email: firebaseUser.email || local.email,
     displayName: firebaseUser.displayName || local.displayName,
     photoURL: firebaseUser.photoURL || '',
   };
+}
+
+function mergeProfileSnapshot(mergedBase, data) {
+  return {
+    ...mergedBase,
+    ...data,
+    createdAt:
+      typeof data.createdAt?.toDate === 'function'
+        ? data.createdAt.toDate().toISOString()
+        : data.createdAt || mergedBase.createdAt,
+  };
+}
+
+export async function getUserProfile(firebaseUser) {
+  const mergedBase = buildMergedBase(firebaseUser);
+  if (!firebaseUser) return mergedBase;
 
   try {
     const snap = await getDoc(doc(db, COLLECTIONS.USERS, firebaseUser.uid));
     if (snap.exists()) {
-      const data = snap.data();
-      return {
-        ...mergedBase,
-        ...data,
-        createdAt:
-          typeof data.createdAt?.toDate === 'function'
-            ? data.createdAt.toDate().toISOString()
-            : data.createdAt || mergedBase.createdAt,
-      };
+      return mergeProfileSnapshot(mergedBase, snap.data());
     }
   } catch {
     // Fallback to mergedBase
   }
   return mergedBase;
+}
+
+export function subscribeUserProfile(firebaseUser, onData, onError) {
+  const mergedBase = buildMergedBase(firebaseUser);
+  if (!firebaseUser?.uid) {
+    onData(mergedBase);
+    return () => {};
+  }
+
+  return onSnapshot(
+    doc(db, COLLECTIONS.USERS, firebaseUser.uid),
+    (snap) => {
+      if (snap.exists()) {
+        onData(mergeProfileSnapshot(mergedBase, snap.data()));
+      } else {
+        onData(mergedBase);
+      }
+    },
+    (err) => {
+      onData(mergedBase);
+      if (onError) onError(err);
+    }
+  );
 }
 
 export async function saveUserProfile(firebaseUser, updates) {

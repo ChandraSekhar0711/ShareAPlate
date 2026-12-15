@@ -4,6 +4,7 @@ import {
   doc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   updateDoc,
@@ -108,36 +109,70 @@ function writeStore(key, data) {
   window.localStorage.setItem(key, JSON.stringify(data));
 }
 
+function normalizeAdminUserDoc(item) {
+  const data = item.data();
+  return {
+    id: item.id,
+    uid: data.uid || item.id,
+    displayName: data.displayName || data.name || data.email?.split('@')[0] || 'Neighbor',
+    email: data.email || '',
+    role: data.role || 'donor',
+    neighborhood: data.neighborhood || 'Local Community',
+    bio: data.bio || '',
+    verified: Boolean(data.verified),
+    status: data.status || 'active',
+    mealsShared: Number(data.mealsShared) || 0,
+    mealsClaimed: Number(data.mealsClaimed) || 0,
+    createdAt:
+      typeof data.createdAt?.toDate === 'function'
+        ? data.createdAt.toDate().toISOString()
+        : data.createdAt || '',
+  };
+}
+
+function normalizeAdminReportDoc(item) {
+  const data = item.data();
+  return {
+    id: item.id,
+    ...data,
+    createdAt:
+      typeof data.createdAt?.toDate === 'function'
+        ? data.createdAt.toDate().toISOString()
+        : data.createdAt || new Date().toISOString(),
+  };
+}
+
 export async function fetchAdminUsers() {
   const local = readStore(USERS_KEY, INITIAL_USERS);
   try {
     const snap = await getDocs(query(collection(db, COLLECTIONS.USERS), limit(100)));
     if (snap.empty) return local;
-    const remote = snap.docs.map((item) => {
-      const data = item.data();
-      return {
-        id: item.id,
-        uid: data.uid || item.id,
-        displayName: data.displayName || data.name || data.email?.split('@')[0] || 'Neighbor',
-        email: data.email || '',
-        role: data.role || 'donor',
-        neighborhood: data.neighborhood || 'Local Community',
-        bio: data.bio || '',
-        verified: Boolean(data.verified),
-        status: data.status || 'active',
-        mealsShared: Number(data.mealsShared) || 0,
-        mealsClaimed: Number(data.mealsClaimed) || 0,
-        createdAt:
-          typeof data.createdAt?.toDate === 'function'
-            ? data.createdAt.toDate().toISOString()
-            : data.createdAt || '',
-      };
-    });
+    const remote = snap.docs.map(normalizeAdminUserDoc);
     writeStore(USERS_KEY, remote);
     return remote;
   } catch {
     return local;
   }
+}
+
+export function subscribeAdminUsers(onData, onError) {
+  const q = query(collection(db, COLLECTIONS.USERS), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      if (snap.empty) {
+        onData(readStore(USERS_KEY, INITIAL_USERS));
+        return;
+      }
+      const remote = snap.docs.map(normalizeAdminUserDoc);
+      writeStore(USERS_KEY, remote);
+      onData(remote);
+    },
+    (err) => {
+      onData(readStore(USERS_KEY, INITIAL_USERS));
+      if (onError) onError(err);
+    }
+  );
 }
 
 export async function toggleUserVerification(userId) {
@@ -182,23 +217,35 @@ export async function fetchAdminReports() {
     const snap = await getDocs(query(collection(db, COLLECTIONS.REPORTS), limit(100)));
     if (snap.empty) return local;
     const remote = snap.docs
-      .map((item) => {
-        const data = item.data();
-        return {
-          id: item.id,
-          ...data,
-          createdAt:
-            typeof data.createdAt?.toDate === 'function'
-              ? data.createdAt.toDate().toISOString()
-              : data.createdAt || new Date().toISOString(),
-        };
-      })
+      .map(normalizeAdminReportDoc)
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     writeStore(REPORTS_KEY, remote);
     return remote;
   } catch {
     return local;
   }
+}
+
+export function subscribeAdminReports(onData, onError) {
+  const q = query(collection(db, COLLECTIONS.REPORTS), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      if (snap.empty) {
+        onData(readStore(REPORTS_KEY, INITIAL_REPORTS));
+        return;
+      }
+      const remote = snap.docs
+        .map(normalizeAdminReportDoc)
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      writeStore(REPORTS_KEY, remote);
+      onData(remote);
+    },
+    (err) => {
+      onData(readStore(REPORTS_KEY, INITIAL_REPORTS));
+      if (onError) onError(err);
+    }
+  );
 }
 
 export async function createAdminReport({ targetType, targetTitle, reporter, reason }) {

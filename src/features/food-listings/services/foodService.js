@@ -4,7 +4,8 @@ import {
   deleteDoc,
   doc,
   getDocs,
-  orderBy,
+  limit,
+  onSnapshot,
   query,
   serverTimestamp,
   updateDoc,
@@ -130,31 +131,57 @@ function writeLocalListings(listings) {
   }
 }
 
+function normalizeListingDoc(item) {
+  const data = item.data();
+  return {
+    id: item.id,
+    ...data,
+    createdAt:
+      typeof data.createdAt?.toDate === 'function'
+        ? data.createdAt.toDate().toISOString()
+        : data.createdAt || new Date().toISOString(),
+  };
+}
+
+function sortByNewest(items) {
+  return [...items].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
 export async function fetchFoodListings() {
   const local = readLocalListings();
   try {
-    const q = query(
-      collection(db, COLLECTIONS.FOOD_LISTINGS),
-      orderBy('createdAt', 'desc')
-    );
+    const q = query(collection(db, COLLECTIONS.FOOD_LISTINGS), limit(100));
     const snap = await getDocs(q);
     if (snap.empty) return local;
-    const remote = snap.docs.map((item) => {
-      const data = item.data();
-      return {
-        id: item.id,
-        ...data,
-        createdAt:
-          typeof data.createdAt?.toDate === 'function'
-            ? data.createdAt.toDate().toISOString()
-            : data.createdAt || new Date().toISOString(),
-      };
-    });
-    const merged = [...remote, ...local.filter((l) => !remote.some((r) => r.id === l.id))];
-    return merged;
+    const remote = sortByNewest(snap.docs.map(normalizeListingDoc));
+    return [...remote, ...local.filter((l) => !remote.some((r) => r.id === l.id))];
   } catch {
     return local;
   }
+}
+
+export function subscribeFoodListings(onData, onError) {
+  const q = query(collection(db, COLLECTIONS.FOOD_LISTINGS), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const local = readLocalListings();
+      if (snap.empty) {
+        onData(local);
+        return;
+      }
+      const remote = sortByNewest(snap.docs.map(normalizeListingDoc));
+      const merged = [
+        ...remote,
+        ...local.filter((l) => !remote.some((r) => r.id === l.id)),
+      ];
+      onData(merged);
+    },
+    (err) => {
+      onData(readLocalListings());
+      if (onError) onError(err);
+    }
+  );
 }
 
 export async function createFoodListing(payload, currentUser) {

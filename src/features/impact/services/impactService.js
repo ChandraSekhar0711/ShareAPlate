@@ -17,8 +17,7 @@ const CATEGORY_BREAKDOWN = [
   { category: 'Snacks & Drinks', share: 5 },
 ];
 
-export async function getImpactMetrics() {
-  const listings = await fetchFoodListings();
+export function buildImpactMetrics(listings = []) {
   const activeServings = listings.reduce((sum, item) => sum + (Number(item.servings) || 0), 0);
   const activeWeight = listings.reduce((sum, item) => sum + (Number(item.weightLbs) || 0), 0);
 
@@ -32,4 +31,9 @@ export async function getImpactMetrics() {
     monthlyHistory: MONTHLY_HISTORY,
     categoryBreakdown: CATEGORY_BREAKDOWN,
   };
+}
+
+export async function getImpactMetrics() {
+  const listings = await fetchFoodListings();
+  return buildImpactMetrics(listings);
 }

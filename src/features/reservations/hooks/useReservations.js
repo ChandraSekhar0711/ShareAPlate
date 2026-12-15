@@ -5,11 +5,13 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import {
   claimFoodListing,
   fetchReservations,
+  subscribeReservations,
   updateReservationStatus,
 } from '../services/reservationService';
 
 export function useReservations() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.uid || null;
   const [reservations, setReservations] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -21,12 +23,29 @@ export function useReservations() {
   }, [user]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (authLoading) return undefined;
+
+    setLoading(true);
+    const unsubscribe = subscribeReservations(
+      userId,
+      (items) => {
+        setReservations(items);
+        setLoading(false);
+      },
+      () => {
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [userId, authLoading]);
 
   const claimFood = async (listing) => {
     const created = await claimFoodListing(listing, user);
-    setReservations((prev) => [created, ...prev]);
+    setReservations((prev) => [
+      created,
+      ...prev.filter((item) => item.id !== created.id),
+    ]);
     return created;
   };
 

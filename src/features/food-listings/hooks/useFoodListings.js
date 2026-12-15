@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   fetchFoodListings,
+  subscribeFoodListings,
   updateFoodListingStatus,
   deleteFoodListing,
 } from '../services/foodService';
@@ -17,7 +18,6 @@ export function useFoodListings() {
     setError(null);
     try {
       const data = await fetchFoodListings();
-      console.log('Fetched food listings:', data);
       setListings(data);
     } catch (err) {
       setError(err?.message || 'Unable to load food listings');
@@ -27,8 +27,20 @@ export function useFoodListings() {
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    setLoading(true);
+    const unsubscribe = subscribeFoodListings(
+      (data) => {
+        setListings(data);
+        setError(null);
+        setLoading(false);
+      },
+      () => {
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, []);
 
   const setStatus = async (listingId, status) => {
     await updateFoodListingStatus(listingId, status);
