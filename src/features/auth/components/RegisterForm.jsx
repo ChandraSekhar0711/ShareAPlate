@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Mail, Lock, MapPin, Chrome, Apple } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,11 +14,15 @@ import { ROUTES } from '@/lib/constants/routes';
 import { useAuth } from '../hooks/useAuth';
 import { registerSchema } from '../schemas/authSchema';
 import { getAuthErrorMessage } from '../services/authService';
+import { getSafeRedirectPath } from '../utils/redirectUtils';
 import { RoleSelector } from './RoleSelector';
 
 export function RegisterForm() {
   const router = useRouter();
-  const { register, socialLogin } = useAuth();
+  const searchParams = useSearchParams();
+  const { user, loading: authLoading, register, socialLogin } = useAuth();
+  const redirectTarget = getSafeRedirectPath(searchParams.get('redirect'), ROUTES.DASHBOARD);
+
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -33,6 +37,12 @@ export function RegisterForm() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [socialLoading, setSocialLoading] = useState('');
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      router.replace(redirectTarget);
+    }
+  }, [authLoading, user, redirectTarget, router]);
 
   const updateField = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -50,7 +60,7 @@ export function RegisterForm() {
     setLoading(true);
     try {
       await register(parsed.data);
-      router.push(ROUTES.DASHBOARD);
+      router.replace(redirectTarget);
     } catch (err) {
       setError(getAuthErrorMessage(err?.code));
     } finally {
@@ -63,13 +73,17 @@ export function RegisterForm() {
     setSocialLoading(provider);
     try {
       await socialLogin(provider, true);
-      router.push(ROUTES.DASHBOARD);
+      router.replace(redirectTarget);
     } catch (err) {
       setError(getAuthErrorMessage(err?.code));
     } finally {
       setSocialLoading('');
     }
   };
+
+  const loginHref = searchParams.get('redirect')
+    ? `${ROUTES.LOGIN}?redirect=${encodeURIComponent(redirectTarget)}`
+    : ROUTES.LOGIN;
 
   return (
     <div className="w-full max-w-xl mx-auto rounded-xl border border-border bg-card p-6 sm:p-8 space-y-6">
@@ -250,7 +264,7 @@ export function RegisterForm() {
 
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{' '}
-        <Link href={ROUTES.LOGIN} className="font-medium text-primary hover:underline">
+        <Link href={loginHref} className="font-medium text-primary hover:underline">
           Sign in
         </Link>
       </p>

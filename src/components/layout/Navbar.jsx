@@ -8,11 +8,22 @@ import { Button } from '@/components/ui/button';
 import { BrandMark } from '@/assets/icons/BrandMark';
 import { PUBLIC_NAV_ITEMS, ROUTES } from '@/lib/constants/routes';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import {
+  buildLoginRedirectUrl,
+  isProtectedRoute,
+} from '@/features/auth/utils/redirectUtils';
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const { user } = useAuth();
+
+  const getNavHref = (href) => {
+    if (!user && isProtectedRoute(href)) {
+      return buildLoginRedirectUrl(href);
+    }
+    return href;
+  };
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur-sm">
@@ -31,7 +42,7 @@ export function Navbar() {
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                href={getNavHref(item.href)}
                 className={`text-sm font-medium transition-colors whitespace-nowrap shrink-0 hover:underline underline-offset-4 ${
                   active
                     ? 'text-foreground underline'
@@ -46,8 +57,8 @@ export function Navbar() {
 
         <div className="hidden md:flex items-center gap-3 shrink-0">
           <Button asChild size="sm" className="whitespace-nowrap shrink-0">
-            <Link href={user ? ROUTES.DASHBOARD : ROUTES.DASHBOARD}>
-              {user ? 'Open Dashboard' : 'Open App'}
+            <Link href={user ? ROUTES.DASHBOARD : ROUTES.LOGIN}>
+              {user ? 'Open Dashboard' : 'Sign In'}
             </Link>
           </Button>
         </div>
@@ -69,7 +80,7 @@ export function Navbar() {
             {PUBLIC_NAV_ITEMS.map((item) => (
               <Link
                 key={item.href}
-                href={item.href}
+                href={getNavHref(item.href)}
                 onClick={() => setMobileOpen(false)}
                 className={`px-3 py-2 rounded-md text-sm font-medium ${
                   pathname === item.href
@@ -82,16 +93,12 @@ export function Navbar() {
             ))}
           </nav>
           <div className="pt-2 border-t border-border flex flex-col gap-2">
-            <Button asChild className="w-full" onClick={() => setMobileOpen(false)}>
-              <Link href={ROUTES.DASHBOARD}>Open App</Link>
-            </Button>
-            {!user && (
-              <Button
-                asChild
-                variant="outline"
-                className="w-full"
-                onClick={() => setMobileOpen(false)}
-              >
+            {user ? (
+              <Button asChild className="w-full" onClick={() => setMobileOpen(false)}>
+                <Link href={ROUTES.DASHBOARD}>Open Dashboard</Link>
+              </Button>
+            ) : (
+              <Button asChild className="w-full" onClick={() => setMobileOpen(false)}>
                 <Link href={ROUTES.LOGIN}>Sign In</Link>
               </Button>
             )}

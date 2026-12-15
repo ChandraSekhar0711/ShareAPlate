@@ -5,8 +5,14 @@ import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ImageWithFallback } from '@/assets/ImageWithFallback';
 import { ROUTES } from '@/lib/constants/routes';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { buildLoginRedirectUrl } from '@/features/auth/utils/redirectUtils';
 
 export function Hero() {
+  const { user } = useAuth();
+  const donateHref = user ? ROUTES.DONATE : buildLoginRedirectUrl(ROUTES.DONATE);
+  const nearbyHref = user ? ROUTES.NEARBY : buildLoginRedirectUrl(ROUTES.NEARBY);
+
   return (
     <section className="border-b border-border bg-background">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
@@ -24,13 +30,13 @@ export function Hero() {
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Button asChild size="lg" className="whitespace-nowrap">
-                <Link href={ROUTES.DONATE}>
+                <Link href={donateHref}>
                   Share a Meal
                   <ArrowRight className="w-4 h-4 ml-2" />
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="whitespace-nowrap">
-                <Link href={ROUTES.NEARBY}>Explore Nearby Food</Link>
+                <Link href={nearbyHref}>Explore Nearby Food</Link>
               </Button>
             </div>
           </div>

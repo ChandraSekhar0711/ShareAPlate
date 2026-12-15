@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Mail, Lock, Chrome, Apple } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,15 +13,25 @@ import { ROUTES } from '@/lib/constants/routes';
 import { useAuth } from '../hooks/useAuth';
 import { loginSchema } from '../schemas/authSchema';
 import { getAuthErrorMessage } from '../services/authService';
+import { getSafeRedirectPath } from '../utils/redirectUtils';
 
 export function LoginForm() {
   const router = useRouter();
-  const { login, socialLogin } = useAuth();
+  const searchParams = useSearchParams();
+  const { user, loading: authLoading, login, socialLogin } = useAuth();
+  const redirectTarget = getSafeRedirectPath(searchParams.get('redirect'), ROUTES.DASHBOARD);
+
   const [formData, setFormData] = useState({ email: '', password: '', rememberMe: true });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [socialLoading, setSocialLoading] = useState('');
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      router.replace(redirectTarget);
+    }
+  }, [authLoading, user, redirectTarget, router]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -35,7 +45,7 @@ export function LoginForm() {
     setLoading(true);
     try {
       await login(parsed.data);
-      router.push(ROUTES.DASHBOARD);
+      router.replace(redirectTarget);
     } catch (err) {
       setError(getAuthErrorMessage(err?.code));
     } finally {
@@ -48,13 +58,17 @@ export function LoginForm() {
     setSocialLoading(provider);
     try {
       await socialLogin(provider, formData.rememberMe);
-      router.push(ROUTES.DASHBOARD);
+      router.replace(redirectTarget);
     } catch (err) {
       setError(getAuthErrorMessage(err?.code));
     } finally {
       setSocialLoading('');
     }
   };
+
+  const registerHref = searchParams.get('redirect')
+    ? `${ROUTES.REGISTER}?redirect=${encodeURIComponent(redirectTarget)}`
+    : ROUTES.REGISTER;
 
   return (
     <div className="w-full max-w-md mx-auto rounded-xl border border-border bg-card p-6 sm:p-8 space-y-6">
@@ -174,17 +188,11 @@ export function LoginForm() {
         </Button>
       </form>
 
-      <div className="pt-2 text-center text-sm text-muted-foreground space-y-2">
+      <div className="pt-2 text-center text-sm text-muted-foreground">
         <p>
           New to ShareAPlate?{' '}
-          <Link href={ROUTES.REGISTER} className="font-medium text-primary hover:underline">
+          <Link href={registerHref} className="font-medium text-primary hover:underline">
             Create an account
-          </Link>
-        </p>
-        <p className="text-xs">
-          Just exploring?{' '}
-          <Link href={ROUTES.DASHBOARD} className="underline hover:text-foreground">
-            Continue to dashboard preview
           </Link>
         </p>
       </div>

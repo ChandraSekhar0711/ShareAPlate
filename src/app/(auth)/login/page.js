@@ -1,5 +1,7 @@
+import { Suspense } from 'react';
 import { LoginForm } from '@/features/auth/components/LoginForm';
 import { ImageWithFallback } from '@/assets/ImageWithFallback';
+import { Loading } from '@/components/common/Loading';
 
 export default function LoginPage() {
   return (
@@ -24,7 +26,9 @@ export default function LoginPage() {
       </div>
 
       <div className="lg:col-span-6 flex items-center justify-center p-6 sm:p-10">
-        <LoginForm />
+        <Suspense fallback={<Loading label="Loading sign in" rows={1} />}>
+          <LoginForm />
+        </Suspense>
       </div>
     </main>
   );
