@@ -50,7 +50,9 @@ export function subscribeFoodListings(onData, onError) {
       onData(sortByNewest(snap.docs.map(normalizeListingDoc)));
     },
     (err) => {
-      console.error('Error subscribing to food listings:', err);
+      if (err?.code !== 'permission-denied') {
+        console.warn('Error subscribing to food listings:', err?.message || err);
+      }
       onData([]);
       if (onError) onError(err);
     }

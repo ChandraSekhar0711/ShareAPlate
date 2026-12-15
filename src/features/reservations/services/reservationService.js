@@ -69,7 +69,9 @@ export function subscribeReservations(userId, onData, onError) {
       onData(remote);
     },
     (err) => {
-      console.error('Error subscribing to reservations:', err);
+      if (err?.code !== 'permission-denied') {
+        console.warn('Error subscribing to reservations:', err?.message || err);
+      }
       onData([]);
       if (onError) onError(err);
     }

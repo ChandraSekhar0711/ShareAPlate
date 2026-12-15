@@ -63,7 +63,9 @@ export function subscribeAdminUsers(onData, onError) {
       onData(snap.docs.map(normalizeAdminUserDoc));
     },
     (err) => {
-      console.error('Error subscribing to admin users:', err);
+      if (err?.code !== 'permission-denied') {
+        console.warn('Error subscribing to admin users:', err?.message || err);
+      }
       onData([]);
       if (onError) onError(err);
     }
@@ -120,7 +122,9 @@ export function subscribeAdminReports(onData, onError) {
       onData(remote);
     },
     (err) => {
-      console.error('Error subscribing to admin reports:', err);
+      if (err?.code !== 'permission-denied') {
+        console.warn('Error subscribing to admin reports:', err?.message || err);
+      }
       onData([]);
       if (onError) onError(err);
     }

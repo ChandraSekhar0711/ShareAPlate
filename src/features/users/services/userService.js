@@ -196,7 +196,9 @@ export function subscribeUserProfile(firebaseUser, onData, onError) {
       }
     },
     (err) => {
-      console.error('Error subscribing to user profile:', err);
+      if (err?.code !== 'permission-denied') {
+        console.warn('Error subscribing to user profile:', err?.message || err);
+      }
       onData(baseProfile);
       if (onError) onError(err);
     }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import {
   fetchFoodListings,
   subscribeFoodListings,
@@ -9,24 +10,45 @@ import {
 } from '../services/foodService';
 
 export function useFoodListings() {
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.uid || null;
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
+    if (!userId) {
+      setListings([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
       const data = await fetchFoodListings();
       setListings(data);
     } catch (err) {
-      setError(err?.message || 'Unable to load food listings');
+      if (err?.code !== 'permission-denied') {
+        setError(err?.message || 'Unable to load food listings');
+      }
+      setListings([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
+    if (authLoading) return undefined;
+
+    if (!userId) {
+      setListings([]);
+      setError(null);
+      setLoading(false);
+      return undefined;
+    }
+
     setLoading(true);
     const unsubscribe = subscribeFoodListings(
       (data) => {
@@ -34,13 +56,16 @@ export function useFoodListings() {
         setError(null);
         setLoading(false);
       },
-      () => {
+      (err) => {
+        if (err?.code !== 'permission-denied') {
+          setError(err?.message || 'Unable to load food listings');
+        }
         setLoading(false);
       }
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [userId, authLoading]);
 
   const setStatus = async (listingId, status) => {
     await updateFoodListingStatus(listingId, status);
