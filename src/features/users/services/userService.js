@@ -1,5 +1,16 @@
 import { updateProfile } from 'firebase/auth';
-import { doc, getDoc, onSnapshot, serverTimestamp, setDoc,getDocs,collection,where,query } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from 'firebase/firestore';
 import { auth, db, COLLECTIONS } from '@/lib/firebase';
 import { ROLES } from '@/lib/constants/roles';
 
@@ -141,55 +152,37 @@ export async function saveUserProfile(firebaseUser, updates) {
 }
 
 export async function getUserClaimedMetrics(userId) {
+  if (!userId) return [];
   try {
-    const reservationsRef = collection(
-      db,
-      COLLECTIONS.RESERVATIONS
-    );
-
+    const reservationsRef = collection(db, COLLECTIONS.RESERVATIONS);
     const q = query(
       reservationsRef,
-      where("claimantId", "==", userId)
+      where('claimantId', '==', userId),
+      limit(100)
     );
-
     const snap = await getDocs(q);
-
-    const reservations = snap.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data()
+    return snap.docs.map((item) => ({
+      id: item.id,
+      ...item.data(),
     }));
-
-    return reservations;
-
   } catch (error) {
-    console.error("Error fetching user metrics:", error);
-    return null;
+    console.error('Error fetching claimed metrics:', error);
+    return [];
   }
 }
 
 export async function getUserDonatedMetrics(userId) {
+  if (!userId) return [];
   try {
-    const reservationsRef = collection(
-      db,
-      COLLECTIONS.FOOD_LISTINGS
-    );
-
-    const q = query(
-      reservationsRef,
-      where("donorId", "==", userId)
-    );
-
+    const listingsRef = collection(db, COLLECTIONS.FOOD_LISTINGS);
+    const q = query(listingsRef, where('donorId', '==', userId), limit(100));
     const snap = await getDocs(q);
-
-    const reservations = snap.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data()
+    return snap.docs.map((item) => ({
+      id: item.id,
+      ...item.data(),
     }));
-
-    return reservations;
-
   } catch (error) {
-    console.error("Error fetching user metrics:", error);
-    return null;
+    console.error('Error fetching donated metrics:', error);
+    return [];
   }
 }

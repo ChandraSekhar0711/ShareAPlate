@@ -11,13 +11,16 @@ import { getRoleLabel, ROLE_OPTIONS } from '@/lib/constants/roles';
 import { Loading } from '@/components/common/Loading';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { VerificationBadge } from './VerificationBadge';
-import { getUserClaimedMetrics, getUserDonatedMetrics, getUserMetrics } from '../services/userService';
-import { promise } from 'zod';
+import { getUserClaimedMetrics, getUserDonatedMetrics } from '../services/userService';
 
 export function UserProfile() {
   const { profile, loading, saving, updateUserProfile } = useUserProfile();
-  const [userId,setUserId] = useState(null);
- const [metrics,setMetrics] = useState({mealsClaimed:0,mealsShared:0,poundsRescued:0});
+  const userId = profile?.uid || null;
+  const [metrics, setMetrics] = useState({
+    mealsClaimed: 0,
+    mealsShared: 0,
+    poundsRescued: 0,
+  });
   const [formState, setFormState] = useState({
     displayName: '',
     neighborhood: '',
@@ -33,23 +36,41 @@ export function UserProfile() {
         role: profile.role || 'donor',
         bio: profile.bio || '',
       });
-      setUserId(profile.uid);
     }
   }, [profile]);
 
-  useEffect( ()=>{
-    console.log("profile",userId)
-    async function fetchUserMetrics(userId) {
-        const userClaimedMetrics = await getUserClaimedMetrics(userId);
-        const userDonatedMetrics = await getUserDonatedMetrics(userId);
-        setMetrics({
-            ...metrics,
-            mealsClaimed: userClaimedMetrics.length,
-            mealsShared: userDonatedMetrics.length
-        });
+  useEffect(() => {
+    if (!userId) return undefined;
+
+    let cancelled = false;
+    async function fetchUserMetrics() {
+      const [claimed, donated] = await Promise.all([
+        getUserClaimedMetrics(userId),
+        getUserDonatedMetrics(userId),
+      ]);
+      if (cancelled) return;
+
+      const safeClaimed = Array.isArray(claimed) ? claimed : [];
+      const safeDonated = Array.isArray(donated) ? donated : [];
+      const totalPounds =
+        Math.round(
+          safeDonated.reduce((sum, item) => sum + (Number(item.weightLbs) || 0), 0) * 10
+        ) / 10;
+
+      setMetrics((prev) => ({
+        ...prev,
+        mealsClaimed: safeClaimed.length,
+        mealsShared: safeDonated.length,
+        poundsRescued: totalPounds,
+      }));
     }
-    fetchUserMetrics(userId);
-  },[userId])
+
+    fetchUserMetrics();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
   if (loading || !profile) {
     return <Loading label="Loading profile" rows={2} />;
   }
