@@ -1,5 +1,5 @@
 import { updateProfile } from 'firebase/auth';
-import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, serverTimestamp, setDoc,getDocs,collection,where,query } from 'firebase/firestore';
 import { auth, db, COLLECTIONS } from '@/lib/firebase';
 import { ROLES } from '@/lib/constants/roles';
 
@@ -138,4 +138,31 @@ export async function saveUserProfile(firebaseUser, updates) {
   }
 
   return next;
+}
+
+export async function getUserMetrics(userId) {
+  try {
+    const reservationsRef = collection(
+      db,
+      COLLECTIONS.RESERVATIONS
+    );
+
+    const q = query(
+      reservationsRef,
+      where("claimantId", "==", userId)
+    );
+
+    const snap = await getDocs(q);
+
+    const reservations = snap.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+
+    return reservations;
+
+  } catch (error) {
+    console.error("Error fetching user metrics:", error);
+    return null;
+  }
 }

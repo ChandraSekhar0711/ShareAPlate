@@ -11,9 +11,12 @@ import { getRoleLabel, ROLE_OPTIONS } from '@/lib/constants/roles';
 import { Loading } from '@/components/common/Loading';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { VerificationBadge } from './VerificationBadge';
+import { getUserMetrics } from '../services/userService';
 
 export function UserProfile() {
   const { profile, loading, saving, updateUserProfile } = useUserProfile();
+  const [userId,setUserId] = useState(null);
+ const [metrics,setMetrics] = useState({mealsClaimed:0,mealsShared:0,poundsRescued:0});
   const [formState, setFormState] = useState({
     displayName: '',
     neighborhood: '',
@@ -29,9 +32,19 @@ export function UserProfile() {
         role: profile.role || 'donor',
         bio: profile.bio || '',
       });
+      setUserId(profile.uid);
     }
   }, [profile]);
 
+  useEffect( ()=>{
+    console.log("profile",userId)
+    async function fetchUserMetrics(userId) {
+
+        const userMetrics = await getUserMetrics(userId);
+        setMetrics({...metrics,mealsClaimed:userMetrics.length});
+    }
+    fetchUserMetrics(userId);
+  },[userId])
   if (loading || !profile) {
     return <Loading label="Loading profile" rows={2} />;
   }
@@ -61,19 +74,19 @@ export function UserProfile() {
         <div className="grid grid-cols-3 gap-6 sm:text-right border-t sm:border-t-0 pt-4 sm:pt-0 border-border">
           <div>
             <p className="font-mono text-xl font-medium tabular-nums text-foreground">
-              {profile.mealsShared || 0}
+              {metrics.mealsShared || 0}
             </p>
             <p className="text-xs text-muted-foreground">Meals Shared</p>
           </div>
           <div>
             <p className="font-mono text-xl font-medium tabular-nums text-foreground">
-              {profile.mealsClaimed || 0}
+              {metrics.mealsClaimed || 0}
             </p>
             <p className="text-xs text-muted-foreground">Claimed</p>
           </div>
           <div>
             <p className="font-mono text-xl font-medium tabular-nums text-foreground">
-              {profile.poundsRescued || 0} lb
+              {metrics.poundsRescued || 0} lb
             </p>
             <p className="text-xs text-muted-foreground">Food Saved</p>
           </div>
