@@ -30,11 +30,11 @@ export function FoodForm() {
     weightLbs: 3.5,
     bestBefore: defaultBestBefore,
     pickupAddress: '',
-    neighborhood: DEFAULT_LOCATION.name,
+    neighborhood: DEFAULT_LOCATION.name || '',
     contactInfo: '',
     dietaryTags: [],
     imageUrl: '',
-    coordinates: { lat: DEFAULT_LOCATION.lat, lng: DEFAULT_LOCATION.lng },
+    coordinates: { lat: DEFAULT_LOCATION.lat || 0, lng: DEFAULT_LOCATION.lng || 0 },
   });
 
   const updateField = (field, value) => {

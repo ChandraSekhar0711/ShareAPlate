@@ -84,6 +84,7 @@ export default function FoodFeedPage() {
               listing={item}
               onSelect={setSelectedListing}
               onClaimed={refresh}
+              donorId={item.donorId}
             />
           ))}
         </div>

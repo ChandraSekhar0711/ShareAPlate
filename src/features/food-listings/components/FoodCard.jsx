@@ -5,10 +5,14 @@ import { ImageWithFallback } from '@/assets/ImageWithFallback';
 import { formatPickupWindow } from '@/lib/utils/dateUtils';
 import { getCategoryLabel, LISTING_STATUS } from '../constants/foodCategories';
 import { ClaimFoodButton } from '@/features/reservations/components/ClaimFoodButton';
+import { useUserProfile } from '@/features/users/hooks/useUserProfile';
 
-export function FoodCard({ listing, distanceLabel, onSelect, onClaimed }) {
+export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId }) {
   const isAvailable = listing.status === LISTING_STATUS.AVAILABLE;
-
+  const {profile} = useUserProfile();
+  // console.log('FoodCard profile:', profile);
+  const isDonor = profile?.uid === donorId;
+  // console.log('Donor ID:', donorId, 'Current User ID:', profile?.uid, 'Is Donor:', isDonor);
   return (
     <article
       onClick={() => onSelect && onSelect(listing)}
@@ -81,7 +85,8 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed }) {
               />
             )}
           </div>
-          <ClaimFoodButton listing={listing} onClaimed={onClaimed} />
+          
+          <ClaimFoodButton listing={listing} onClaimed={onClaimed} buttonDisabled={isDonor} />
         </div>
       </div>
     </article>

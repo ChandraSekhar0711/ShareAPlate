@@ -13,6 +13,7 @@ export function useUserLocation() {
     setError('');
     try {
       const detected = await requestBrowserLocation();
+      console.log('Detected location:', detected);
       setLocation(detected);
     } catch (err) {
       setError(err?.message || 'Unable to detect location');

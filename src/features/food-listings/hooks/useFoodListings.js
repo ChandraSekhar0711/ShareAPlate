@@ -17,6 +17,7 @@ export function useFoodListings() {
     setError(null);
     try {
       const data = await fetchFoodListings();
+      console.log('Fetched food listings:', data);
       setListings(data);
     } catch (err) {
       setError(err?.message || 'Unable to load food listings');
