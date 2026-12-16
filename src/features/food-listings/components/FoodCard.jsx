@@ -15,6 +15,41 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
   const isDonor = Boolean(
     currentUserId && effectiveDonorId && currentUserId === effectiveDonorId
   );
+  const isClaimant = Boolean(
+    currentUserId && listing?.claimedById && currentUserId === listing.claimedById
+  );
+
+  const statusMeta = (() => {
+    switch (listing.status) {
+      case LISTING_STATUS.AVAILABLE:
+        return {
+          label: 'Available',
+          className: 'text-emerald-600 dark:text-emerald-400',
+        };
+      case LISTING_STATUS.RESERVED:
+        return {
+          label: 'Reserved',
+          className: 'text-amber-600 dark:text-amber-400',
+        };
+      case LISTING_STATUS.ON_DELIVERY:
+        return {
+          label: 'onDelivery',
+          className: 'text-sky-600 dark:text-sky-400',
+        };
+      case LISTING_STATUS.DELIVERED:
+      case LISTING_STATUS.COMPLETED:
+        return {
+          label: isClaimant ? 'Completed' : 'Delivered',
+          className: 'text-emerald-600 dark:text-emerald-400',
+        };
+      default:
+        return {
+          label: listing.status || 'Available',
+          className: 'text-muted-foreground',
+        };
+    }
+  })();
+
   return (
     <article
       onClick={() => onSelect && onSelect(listing)}
@@ -35,20 +70,8 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
             <span>
               {getCategoryLabel(listing.category)} · {listing.servings} servings
             </span>
-            <span
-              className={`font-medium ${
-                isAvailable
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : listing.status === LISTING_STATUS.COMPLETED
-                    ? 'text-muted-foreground'
-                    : 'text-amber-600 dark:text-amber-400'
-              }`}
-            >
-              {isAvailable
-                ? 'Available'
-                : listing.status === LISTING_STATUS.COMPLETED
-                  ? 'Completed'
-                  : 'Reserved'}
+            <span className={`font-medium ${statusMeta.className}`}>
+              {statusMeta.label}
             </span>
           </div>
 

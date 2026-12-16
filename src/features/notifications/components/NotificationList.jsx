@@ -1,9 +1,11 @@
 'use client';
 
-import { Bell, CheckCheck } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Bell, CheckCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Loading } from '@/components/common/Loading';
+import { ROUTES } from '@/lib/constants/routes';
 import { formatRelativeTime } from '@/lib/utils/dateUtils';
 import { useNotifications } from '../hooks/useNotifications';
 
@@ -19,7 +21,7 @@ export function NotificationList() {
       <EmptyState
         icon={Bell}
         title="You are all caught up"
-        description="New pickup confirmations, nearby food alerts, and impact summaries will appear here."
+        description="New claim requests, pickup confirmations, and delivery updates will appear here in real time."
       />
     );
   }
@@ -39,41 +41,66 @@ export function NotificationList() {
       </div>
 
       <div className="divide-y divide-border rounded-xl border border-border bg-card overflow-hidden">
-        {notifications.map((item) => (
-          <div
-            key={item.id}
-            className={`p-5 flex items-start justify-between gap-4 transition-colors ${
-              item.read ? 'bg-card' : 'bg-primary/5'
-            }`}
-          >
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span className="capitalize">{item.type}</span>
-                <span aria-hidden="true">·</span>
-                <span>{formatRelativeTime(item.createdAt)}</span>
-                {!item.read && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-primary font-medium">Unread</span>
-                  </>
+        {notifications.map((item) => {
+          const isClaimRequest =
+            item.type === 'reservation' &&
+            item.title?.toLowerCase().includes('claim');
+
+          return (
+            <div
+              key={item.id}
+              className={`p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4 transition-colors ${
+                item.read ? 'bg-card' : 'bg-primary/5'
+              }`}
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="capitalize">{item.type}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatRelativeTime(item.createdAt)}</span>
+                  {!item.read && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-primary font-medium">Unread</span>
+                    </>
+                  )}
+                </div>
+                <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">{item.message}</p>
+
+                {item.type === 'reservation' && (
+                  <div className="pt-1">
+                    <Link
+                      href={isClaimRequest ? ROUTES.MY_LISTINGS : ROUTES.DASHBOARD}
+                      onClick={() => {
+                        if (!item.read) markRead(item.id);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      <span>
+                        {isClaimRequest
+                          ? 'Review & Confirm Pickup in My Listings'
+                          : 'Track Delivery Status on Dashboard'}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
                 )}
               </div>
-              <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed">{item.message}</p>
-            </div>
 
-            {!item.read && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => markRead(item.id)}
-                className="shrink-0 text-xs"
-              >
-                Mark read
-              </Button>
-            )}
-          </div>
-        ))}
+              {!item.read && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => markRead(item.id)}
+                  className="shrink-0 text-xs self-start"
+                >
+                  Mark read
+                </Button>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

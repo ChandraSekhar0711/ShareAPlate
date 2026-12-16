@@ -1,9 +1,11 @@
 import { Sidebar } from '@/components/layout/Sidebar';
 import { AuthGuard } from '@/features/auth/components/AuthGuard';
+import { PushNotificationBridge } from '@/features/notifications/components/PushNotificationBridge';
 
 export default function DashboardLayout({ children }) {
   return (
     <AuthGuard>
+      <PushNotificationBridge />
       <div className="min-h-screen w-full overflow-x-clip bg-background text-foreground flex flex-col lg:flex-row">
         <Sidebar mode="dashboard" />
         <main className="flex-1 min-w-0 w-full">

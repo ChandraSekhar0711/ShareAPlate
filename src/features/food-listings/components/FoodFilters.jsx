@@ -35,11 +35,13 @@ export function FoodFilters({
           )}
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-muted shrink-0 self-start">
+        <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-muted shrink-0 self-start">
           {[
             { value: 'all', label: 'All' },
             { value: 'available', label: 'Available' },
             { value: 'reserved', label: 'Reserved' },
+            { value: 'onDelivery', label: 'onDelivery' },
+            { value: 'delivered', label: 'Delivered' },
           ].map((tab) => (
             <button
               key={tab.value}

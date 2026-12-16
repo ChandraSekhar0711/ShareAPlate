@@ -34,11 +34,15 @@ export function buildImpactMetrics(listings = []) {
   );
 
   const completedCount = safeListings.filter(
-    (item) => item.status === LISTING_STATUS.COMPLETED
+    (item) =>
+      item.status === LISTING_STATUS.DELIVERED ||
+      item.status === LISTING_STATUS.COMPLETED
   ).length;
   const claimedOrCompletedCount = safeListings.filter(
     (item) =>
+      item.status === LISTING_STATUS.DELIVERED ||
       item.status === LISTING_STATUS.COMPLETED ||
+      item.status === LISTING_STATUS.ON_DELIVERY ||
       item.status === LISTING_STATUS.RESERVED
   ).length;
 

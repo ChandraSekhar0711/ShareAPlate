@@ -12,6 +12,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, COLLECTIONS } from '@/lib/firebase';
+import { sendPushNotification } from '@/lib/firebase/messaging';
 
 function normalizeNotificationDoc(item) {
   const data = item.data();
@@ -75,7 +76,14 @@ export function subscribeNotifications(userId, onData, onError) {
   );
 }
 
-export async function createNotification({ userId, type = 'reservation', title, message }) {
+export async function createNotification({
+  userId,
+  type = 'reservation',
+  title,
+  message,
+  listingId = null,
+  reservationId = null,
+}) {
   if (!userId) return null;
 
   const payload = {
@@ -84,11 +92,30 @@ export async function createNotification({ userId, type = 'reservation', title, 
     title: String(title || '').trim(),
     message: String(message || '').trim(),
     read: false,
+    ...(listingId ? { listingId: String(listingId) } : {}),
+    ...(reservationId ? { reservationId: String(reservationId) } : {}),
   };
 
   const docRef = await addDoc(collection(db, COLLECTIONS.NOTIFICATIONS), {
     ...payload,
     createdAt: serverTimestamp(),
+  });
+
+  const targetLink = payload.title.toLowerCase().includes('claim')
+    ? '/my-listings'
+    : type === 'reservation'
+      ? '/dashboard'
+      : '/notifications';
+
+  sendPushNotification({
+    targetUserId: payload.userId,
+    title: payload.title,
+    message: payload.message,
+    link: targetLink,
+    listingId: payload.listingId || null,
+    reservationId: payload.reservationId || null,
+  }).catch(() => {
+    // Non-blocking background push dispatch
   });
 
   return {

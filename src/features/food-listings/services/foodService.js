@@ -3,17 +3,21 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
   query,
   serverTimestamp,
   updateDoc,
-  where,
 } from 'firebase/firestore';
 import { db, COLLECTIONS } from '@/lib/firebase';
 import { encodeGeohash } from '@/features/discovery/services/geohashService';
-import { LISTING_STATUS } from '../constants/foodCategories';
+import {
+  canTransitionListingStatus,
+  getListingStatusLabel,
+  LISTING_STATUS,
+} from '../constants/foodCategories';
 
 function normalizeListingDoc(item) {
   const data = item.data();
@@ -106,28 +110,34 @@ export async function createFoodListing(payload, currentUser) {
   };
 }
 
-export async function updateFoodListingStatus(listingId, status) {
-  if (!listingId) return;
+export async function updateFoodListingStatus(
+  listingId,
+  nextStatus,
+  { extraFields = {}, skipTransitionCheck = false } = {}
+) {
+  if (!listingId) {
+    throw new Error('Listing ID is required.');
+  }
 
-  await updateDoc(doc(db, COLLECTIONS.FOOD_LISTINGS, listingId), { status });
+  const listingRef = doc(db, COLLECTIONS.FOOD_LISTINGS, listingId);
 
-  if (status === LISTING_STATUS.COMPLETED) {
-    try {
-      const q = query(
-        collection(db, COLLECTIONS.RESERVATIONS),
-        where('listingId', '==', listingId),
-        limit(20)
+  if (!skipTransitionCheck) {
+    const snap = await getDoc(listingRef);
+    if (!snap.exists()) {
+      throw new Error('Food listing not found.');
+    }
+    const currentStatus = snap.data()?.status || LISTING_STATUS.AVAILABLE;
+    if (!canTransitionListingStatus(currentStatus, nextStatus)) {
+      throw new Error(
+        `Invalid status transition from "${getListingStatusLabel(currentStatus)}" to "${getListingStatusLabel(nextStatus)}".`
       );
-      const snap = await getDocs(q);
-      await Promise.all(
-        snap.docs
-          .filter((docSnap) => docSnap.data()?.status === 'confirmed')
-          .map((docSnap) => updateDoc(docSnap.ref, { status: 'picked_up' }))
-      );
-    } catch {
-      // Non-blocking sync when donor updates listing directly
     }
   }
+
+  await updateDoc(listingRef, {
+    status: nextStatus,
+    ...extraFields,
+  });
 }
 
 export async function deleteFoodListing(listingId) {

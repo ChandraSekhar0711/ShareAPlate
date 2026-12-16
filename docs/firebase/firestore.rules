@@ -41,7 +41,7 @@ service cloud.firestore {
         && data.geohash is string && data.geohash.size() == 7
         && data.dietaryTags is list && data.dietaryTags.size() <= 12
         && data.imageUrl is string && data.imageUrl.size() <= 2048
-        && data.status in ['available', 'reserved', 'completed', 'expired']
+        && data.status in ['available', 'reserved', 'onDelivery', 'delivered', 'completed', 'expired']
         && data.donorId is string && data.donorId.size() >= 1
         && data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 120;
     }
@@ -53,7 +53,7 @@ service cloud.firestore {
         && data.claimantId is string && data.claimantId == request.auth.uid
         && data.claimantName is string && data.claimantName.size() >= 1 && data.claimantName.size() <= 120
         && data.pickupCode is string && data.pickupCode.size() >= 3 && data.pickupCode.size() <= 32
-        && data.status in ['confirmed', 'picked_up', 'cancelled'];
+        && data.status in ['reserved', 'onDelivery', 'completed', 'cancelled', 'confirmed', 'picked_up'];
     }
 
     function isValidNotification(data) {
@@ -101,8 +101,15 @@ service cloud.firestore {
         || isAdmin()
         || (
           resource.data.donorId != request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-          && request.resource.data.status in ['available', 'reserved', 'completed']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status',
+            'activeReservationId',
+            'claimedById',
+            'claimedByName',
+            'pickupCode',
+            'deliveredAt'
+          ])
+          && request.resource.data.status in ['available', 'reserved', 'delivered']
         )
       );
       allow delete: if isSignedIn()
@@ -113,17 +120,24 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create: if isSignedIn() && isValidReservation(request.resource.data);
       allow update: if isSignedIn()
-        && (resource.data.claimantId == request.auth.uid || isAdmin())
-        && request.resource.data.status in ['confirmed', 'picked_up', 'cancelled'];
+        && (
+          resource.data.claimantId == request.auth.uid
+          || resource.data.donorId == request.auth.uid
+          || isAdmin()
+        )
+        && request.resource.data.status in ['reserved', 'onDelivery', 'completed', 'cancelled', 'confirmed', 'picked_up'];
       allow delete: if isAdmin();
     }
 
     match /notifications/{notificationId} {
       allow read, update: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && isValidNotification(request.resource.data);
+      allow create: if isSignedIn() && isValidNotification(request.resource.data);
       allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    match /fcm_tokens/{tokenId} {
+      allow read, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create, update: if isSignedIn() && request.resource.data.userId == request.auth.uid;
     }
 
     match /reports/{reportId} {

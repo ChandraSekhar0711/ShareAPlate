@@ -91,7 +91,11 @@ export default function FoodFeedPage() {
       )}
 
       <FoodDetails
-        listing={selectedListing}
+        listing={
+          selectedListing
+            ? listings.find((item) => item.id === selectedListing.id) || selectedListing
+            : null
+        }
         onClose={() => setSelectedListing(null)}
         onClaimed={refresh}
       />

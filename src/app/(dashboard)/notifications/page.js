@@ -1,6 +1,7 @@
 'use client';
 
 import { NotificationList } from '@/features/notifications/components/NotificationList';
+import { PushNotificationToggle } from '@/features/notifications/components/PushNotificationToggle';
 
 export default function NotificationsPage() {
   return (
@@ -11,6 +12,7 @@ export default function NotificationsPage() {
           Activity & Alerts
         </h1>
       </header>
+      <PushNotificationToggle />
       <NotificationList />
     </div>
   );

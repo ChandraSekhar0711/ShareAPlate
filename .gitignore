@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -39,3 +40,29 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# AI Studio / Firebase Studio / IDE workspace files
+/.aistudio/
+/.idx/
+/.vscode/
+/.idea/
+/.gmp_cache/
+/GEMINI.md
+/blueprint.md
+
+# Firebase local cache & debug logs
+/.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+pubsub-debug.log*
+emulator-suite.log*
+
+# OS & editor temp files
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+*.log
+
