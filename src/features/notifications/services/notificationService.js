@@ -7,12 +7,15 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
 import { db, COLLECTIONS } from '@/lib/firebase';
 import { sendPushNotification } from '@/lib/firebase/messaging';
+
+const dispatchedEventKeys = new Set();
 
 function normalizeNotificationDoc(item) {
   const data = item.data();
@@ -24,6 +27,13 @@ function normalizeNotificationDoc(item) {
         ? data.createdAt.toDate().toISOString()
         : data.createdAt || new Date().toISOString(),
   };
+}
+
+function buildDeterministicNotificationId(eventKey, userId) {
+  const raw = `${eventKey}_${userId}`
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 120);
+  return `evt_${raw}`;
 }
 
 export async function fetchNotifications(userId) {
@@ -76,42 +86,96 @@ export function subscribeNotifications(userId, onData, onError) {
   );
 }
 
+/**
+ * Creates an in-app Firestore notification and dispatches a background FCM push.
+ * When `eventKey` is provided, uses a deterministic document ID and session guard
+ * so retrying the same workflow transition never creates duplicate notifications.
+ */
 export async function createNotification({
   userId,
   type = 'reservation',
+  eventType = null,
+  eventKey = null,
   title,
   message,
+  link = null,
   listingId = null,
   reservationId = null,
 }) {
   if (!userId) return null;
 
+  const targetUserId = String(userId);
+  const dedupeKey = eventKey ? buildDeterministicNotificationId(eventKey, targetUserId) : null;
+  if (dedupeKey && dispatchedEventKeys.has(dedupeKey)) {
+    return {
+      id: dedupeKey,
+      deduplicated: true,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  const safeLink =
+    typeof link === 'string' && /^\/[a-zA-Z0-9/_-]*$/.test(link)
+      ? link
+      : eventType === 'claim_requested' ||
+          eventType === 'receipt_confirmed' ||
+          String(title || '').toLowerCase().includes('new pickup request') ||
+          String(title || '').toLowerCase().includes('claim request')
+        ? '/my-listings'
+        : type === 'reservation'
+          ? '/dashboard'
+          : '/notifications';
+
   const payload = {
-    userId: String(userId),
+    userId: targetUserId,
     type,
+    ...(eventType ? { eventType: String(eventType) } : {}),
+    ...(eventKey ? { eventKey: String(eventKey) } : {}),
     title: String(title || '').trim(),
     message: String(message || '').trim(),
+    link: safeLink,
     read: false,
     ...(listingId ? { listingId: String(listingId) } : {}),
     ...(reservationId ? { reservationId: String(reservationId) } : {}),
   };
 
-  const docRef = await addDoc(collection(db, COLLECTIONS.NOTIFICATIONS), {
-    ...payload,
-    createdAt: serverTimestamp(),
-  });
+  let createdId = null;
 
-  const targetLink = payload.title.toLowerCase().includes('claim')
-    ? '/my-listings'
-    : type === 'reservation'
-      ? '/dashboard'
-      : '/notifications';
+  if (dedupeKey) {
+    const notifRef = doc(db, COLLECTIONS.NOTIFICATIONS, dedupeKey);
+    try {
+      await setDoc(notifRef, {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+      createdId = dedupeKey;
+      dispatchedEventKeys.add(dedupeKey);
+    } catch (err) {
+      // If the deterministic doc already exists, Firestore update rule rejects cross-user overwrite
+      if (err?.code === 'permission-denied') {
+        dispatchedEventKeys.add(dedupeKey);
+        return {
+          id: dedupeKey,
+          ...payload,
+          deduplicated: true,
+          createdAt: new Date().toISOString(),
+        };
+      }
+      throw err;
+    }
+  } else {
+    const docRef = await addDoc(collection(db, COLLECTIONS.NOTIFICATIONS), {
+      ...payload,
+      createdAt: serverTimestamp(),
+    });
+    createdId = docRef.id;
+  }
 
   sendPushNotification({
     targetUserId: payload.userId,
     title: payload.title,
     message: payload.message,
-    link: targetLink,
+    link: safeLink,
     listingId: payload.listingId || null,
     reservationId: payload.reservationId || null,
   }).catch(() => {
@@ -119,7 +183,7 @@ export async function createNotification({
   });
 
   return {
-    id: docRef.id,
+    id: createdId,
     ...payload,
     createdAt: new Date().toISOString(),
   };

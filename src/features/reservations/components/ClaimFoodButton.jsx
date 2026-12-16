@@ -1,11 +1,22 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, CheckCircle2, ExternalLink, Navigation, Truck } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Navigation,
+  PackageCheck,
+  ShieldCheck,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import {
+  isListingDelivered,
+  isListingReadyForPickup,
+  isReservationTerminal,
   LISTING_STATUS,
   RESERVATION_STATUS,
 } from '@/features/food-listings/constants/foodCategories';
@@ -20,7 +31,7 @@ export function ClaimFoodButton({
   buttonDisabled = false,
 }) {
   const { user, profile } = useAuth();
-  const { reservations, claimFood, completeDelivery } = useReservations();
+  const { reservations, claimFood, confirmReceived } = useReservations();
   const [busy, setBusy] = useState(false);
 
   const currentUserId = user?.uid || profile?.uid;
@@ -28,18 +39,18 @@ export function ClaimFoodButton({
     currentUserId && listing?.donorId && currentUserId === listing.donorId
   );
 
-  // Match strictly the currently active reservation for this listing when activeReservationId exists
+  // Match strictly the active non-terminal reservation for this listing when activeReservationId exists
   const userReservation = listing?.activeReservationId
     ? reservations.find(
         (res) =>
           res.id === listing.activeReservationId &&
-          res.status !== RESERVATION_STATUS.CANCELLED &&
+          !isReservationTerminal(res.status) &&
           (!currentUserId || res.claimantId === currentUserId)
       ) || null
     : reservations.find(
         (res) =>
           res.listingId === listing.id &&
-          res.status !== RESERVATION_STATUS.CANCELLED &&
+          !isReservationTerminal(res.status) &&
           (!currentUserId || res.claimantId === currentUserId)
       ) || null;
 
@@ -62,7 +73,7 @@ export function ClaimFoodButton({
     try {
       const reservation = await claimFood(listing);
       toast.success(
-        `Claimed "${listing.title}" (Code ${reservation.pickupCode}). The donor has been notified to confirm pickup.`
+        `Pickup requested for "${listing.title}" (Code ${reservation.pickupCode}). The donor has been notified to review your request.`
       );
       if (onClaimed) onClaimed(reservation);
     } catch (err) {
@@ -72,32 +83,37 @@ export function ClaimFoodButton({
     }
   };
 
-  const handleCompleteDelivery = async (e) => {
+  const handleConfirmReceived = async (e) => {
     e.stopPropagation();
     if (busy) return;
 
     setBusy(true);
     try {
-      await completeDelivery({
+      await confirmReceived({
         reservationId: listing.activeReservationId || userReservation?.id || null,
         listingId: listing.id,
       });
-      toast.success(`Delivery marked Completed for "${listing.title}".`);
+      toast.success(
+        `Confirmed receipt of "${listing.title}"! Status is now Completed.`
+      );
       if (onClaimed) onClaimed();
     } catch (err) {
-      toast.error(err?.message || 'Unable to complete delivery right now.');
+      toast.error(err?.message || 'Unable to confirm receipt right now.');
     } finally {
       setBusy(false);
     }
   };
 
-  if (status === LISTING_STATUS.ON_DELIVERY) {
+  if (isListingReadyForPickup(status)) {
     if (isActiveClaimant && !isOwnListing) {
       const mapsUrl = buildExternalDirectionsUrl({
-        coordinates: listing.coordinates || userReservation?.coordinates,
-        pickupAddress: listing.pickupAddress || userReservation?.pickupAddress,
-        neighborhood: listing.neighborhood || userReservation?.neighborhood,
+        coordinates: userReservation?.coordinates || listing.coordinates,
+        pickupAddress: userReservation?.pickupAddress || listing.pickupAddress,
+        neighborhood: userReservation?.neighborhood || listing.neighborhood,
       });
+      const isLegacyOnDelivery =
+        status === LISTING_STATUS.ON_DELIVERY ||
+        userReservation?.status === RESERVATION_STATUS.ON_DELIVERY;
 
       return (
         <div
@@ -111,15 +127,17 @@ export function ClaimFoodButton({
               <ExternalLink className="w-3 h-3 ml-1" />
             </a>
           </Button>
-          <Button
-            size={size}
-            onClick={handleCompleteDelivery}
-            disabled={busy}
-            className="whitespace-nowrap"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-            {busy ? 'Completing...' : 'Mark Completed'}
-          </Button>
+          {isLegacyOnDelivery && (
+            <Button
+              size={size}
+              onClick={handleConfirmReceived}
+              disabled={busy}
+              className="whitespace-nowrap"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+              {busy ? 'Confirming...' : 'Confirm Received'}
+            </Button>
+          )}
         </div>
       );
     }
@@ -131,13 +149,41 @@ export function ClaimFoodButton({
         disabled
         className={`whitespace-nowrap ${className}`}
       >
-        <Truck className="w-3.5 h-3.5 mr-1.5" />
-        onDelivery
+        <PackageCheck className="w-3.5 h-3.5 mr-1.5" />
+        Ready for Pickup
       </Button>
     );
   }
 
-  if (status === LISTING_STATUS.DELIVERED || status === LISTING_STATUS.COMPLETED) {
+  if (status === LISTING_STATUS.PICKED_UP) {
+    if (isActiveClaimant && !isOwnListing) {
+      return (
+        <Button
+          size={size}
+          onClick={handleConfirmReceived}
+          disabled={busy}
+          className={`whitespace-nowrap ${className}`}
+        >
+          <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+          {busy ? 'Confirming...' : 'Confirm Received'}
+        </Button>
+      );
+    }
+
+    return (
+      <Button
+        size={size}
+        variant="outline"
+        disabled
+        className={`whitespace-nowrap ${className}`}
+      >
+        <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
+        Picked Up
+      </Button>
+    );
+  }
+
+  if (isListingDelivered(status)) {
     return (
       <Button
         size={size}
@@ -159,8 +205,8 @@ export function ClaimFoodButton({
         disabled
         className={`whitespace-nowrap ${className}`}
       >
-        <Check className="w-3.5 h-3.5 mr-1.5" />
-        Reserved
+        <Clock className="w-3.5 h-3.5 mr-1.5" />
+        {isActiveClaimant ? 'Pending Approval' : 'Reserved'}
       </Button>
     );
   }
@@ -173,7 +219,7 @@ export function ClaimFoodButton({
       title={isOwnListing ? 'You cannot claim your own listing' : undefined}
       className={`whitespace-nowrap ${className}`}
     >
-      {busy ? 'Claiming...' : 'Claim Pickup'}
+      {busy ? 'Requesting...' : 'Claim Pickup'}
     </Button>
   );
 }

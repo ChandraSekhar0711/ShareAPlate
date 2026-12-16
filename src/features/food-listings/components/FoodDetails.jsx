@@ -1,14 +1,24 @@
 'use client';
 
-import { MapPin, Clock, Scale, UserCheck, X } from 'lucide-react';
+import { MapPin, Clock, Lock, Scale, UserCheck, X } from 'lucide-react';
 import { ImageWithFallback } from '@/assets/ImageWithFallback';
 import { formatPickupWindow, formatRelativeTime } from '@/lib/utils/dateUtils';
-import { getCategoryLabel } from '../constants/foodCategories';
+import {
+  getCategoryLabel,
+  getListingStatusLabel,
+  isListingDelivered,
+  isListingReadyForPickup,
+  isReservationAccepted,
+  LISTING_STATUS,
+  RESERVATION_STATUS,
+} from '../constants/foodCategories';
 import { ClaimFoodButton } from '@/features/reservations/components/ClaimFoodButton';
+import { useReservations } from '@/features/reservations/hooks/useReservations';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 
 export function FoodDetails({ listing, onClose, onClaimed }) {
   const { user, profile } = useAuth();
+  const { reservations } = useReservations();
 
   if (!listing) return null;
 
@@ -16,6 +26,36 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
   const isDonor = Boolean(
     currentUserId && listing?.donorId && currentUserId === listing.donorId
   );
+
+  const activeUserReservation = listing?.activeReservationId
+    ? reservations.find(
+        (res) =>
+          res.id === listing.activeReservationId &&
+          res.claimantId === currentUserId
+      ) || null
+    : null;
+
+  const isAcceptedClaimant = Boolean(
+    currentUserId &&
+      !isDonor &&
+      (listing?.claimedById === currentUserId ||
+        activeUserReservation?.claimantId === currentUserId) &&
+      (isListingReadyForPickup(listing.status) ||
+        listing.status === LISTING_STATUS.PICKED_UP ||
+        isListingDelivered(listing.status) ||
+        (activeUserReservation &&
+          (isReservationAccepted(activeUserReservation.status) ||
+            activeUserReservation.status === RESERVATION_STATUS.PICKED_UP ||
+            activeUserReservation.status === RESERVATION_STATUS.COMPLETED)))
+  );
+
+  const canSeePrivatePickupDetails = isDonor || isAcceptedClaimant;
+  const revealedAddress =
+    activeUserReservation?.pickupAddress || listing.pickupAddress || '';
+  const revealedInstructions =
+    activeUserReservation?.pickupInstructions || listing.pickupInstructions || '';
+  const revealedContact =
+    activeUserReservation?.donorContact || listing.contactInfo || '';
 
   return (
     <div
@@ -49,7 +89,7 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
         <div className="p-6 space-y-5">
           <div className="space-y-1.5">
             <p className="text-xs text-muted-foreground">
-              {getCategoryLabel(listing.category)} · Posted {formatRelativeTime(listing.createdAt)}
+              {getCategoryLabel(listing.category)} · {getListingStatusLabel(listing.status)} · Posted {formatRelativeTime(listing.createdAt)}
             </p>
             <h2 className="font-display text-2xl font-semibold text-foreground">
               {listing.title}
@@ -61,9 +101,25 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
           <div className="grid sm:grid-cols-2 gap-4 py-4 border-y border-border text-sm">
             <div className="flex items-start gap-2.5">
               <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-              <div>
+              <div className="space-y-0.5">
                 <p className="font-medium text-foreground">{listing.neighborhood}</p>
-                <p className="text-xs text-muted-foreground">{listing.pickupAddress}</p>
+                {canSeePrivatePickupDetails ? (
+                  <>
+                    {revealedAddress && (
+                      <p className="text-xs text-foreground">{revealedAddress}</p>
+                    )}
+                    {revealedInstructions && revealedInstructions !== revealedAddress && (
+                      <p className="text-xs text-muted-foreground">
+                        Instructions: {revealedInstructions}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground inline-flex items-center gap-1">
+                    <Lock className="w-3 h-3 shrink-0" />
+                    <span>Exact pickup address unlocks after donor acceptance</span>
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex items-start gap-2.5">
@@ -92,12 +148,20 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
               <UserCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />
               <div>
                 <p className="font-medium text-foreground">{listing.donorName}</p>
-                <p className="text-xs text-muted-foreground">Contact: {listing.contactInfo}</p>
+                {canSeePrivatePickupDetails ? (
+                  <p className="text-xs text-muted-foreground">
+                    Contact: {revealedContact || 'Available via donor profile'}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Contact shared once pickup request is accepted
+                  </p>
+                )}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}

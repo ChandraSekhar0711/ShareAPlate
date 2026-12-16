@@ -42,9 +42,19 @@ export function NotificationList() {
 
       <div className="divide-y divide-border rounded-xl border border-border bg-card overflow-hidden">
         {notifications.map((item) => {
-          const isClaimRequest =
-            item.type === 'reservation' &&
-            item.title?.toLowerCase().includes('claim');
+          const isDonorAction =
+            item.link === ROUTES.MY_LISTINGS ||
+            item.eventType === 'claim_requested' ||
+            item.eventType === 'receipt_confirmed' ||
+            (item.type === 'reservation' &&
+              (item.title?.toLowerCase().includes('new pickup request') ||
+                item.title?.toLowerCase().includes('claim request')));
+          const targetHref =
+            typeof item.link === 'string' && /^\/[a-zA-Z0-9/_-]*$/.test(item.link)
+              ? item.link
+              : isDonorAction
+                ? ROUTES.MY_LISTINGS
+                : ROUTES.DASHBOARD;
 
           return (
             <div
@@ -71,16 +81,16 @@ export function NotificationList() {
                 {item.type === 'reservation' && (
                   <div className="pt-1">
                     <Link
-                      href={isClaimRequest ? ROUTES.MY_LISTINGS : ROUTES.DASHBOARD}
+                      href={targetHref}
                       onClick={() => {
                         if (!item.read) markRead(item.id);
                       }}
                       className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                     >
                       <span>
-                        {isClaimRequest
-                          ? 'Review & Confirm Pickup in My Listings'
-                          : 'Track Delivery Status on Dashboard'}
+                        {isDonorAction
+                          ? 'Review Pickup Request in My Listings'
+                          : 'Track Pickup Status on Dashboard'}
                       </span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>

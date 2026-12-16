@@ -3,17 +3,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import {
+  acceptReservationByDonor,
   cancelReservedClaim,
   claimFoodListing,
-  completeDeliveryByClaimant,
-  confirmPickupByDonor,
+  confirmReceivedByClaimant,
+  expireReservationIfOverdue,
   fetchReservations,
+  rejectReservationByDonor,
   subscribeDonorReservations,
   subscribeReservations,
+  verifyPickupHandoverByDonor,
 } from '../services/reservationService';
 
 export function useReservations() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   const userId = user?.uid || null;
   const [reservations, setReservations] = useState([]);
   const [donorReservations, setDonorReservations] = useState([]);
@@ -82,22 +85,65 @@ export function useReservations() {
   }, [userId, authLoading]);
 
   const claimFood = async (listing) => {
-    return claimFoodListing(listing, user);
+    return claimFoodListing(listing, user, profile);
   };
 
-  const confirmPickup = async ({ reservationId = null, listingId = null }) => {
-    return confirmPickupByDonor({ reservationId, listingId, donorUser: user });
+  const acceptReservation = async ({
+    reservationId = null,
+    listingId = null,
+    pickupInstructions = '',
+  }) => {
+    return acceptReservationByDonor({
+      reservationId,
+      listingId,
+      pickupInstructions,
+      donorUser: user,
+    });
+  };
+
+  const rejectReservation = async ({
+    reservationId = null,
+    listingId = null,
+    reason = '',
+  }) => {
+    return rejectReservationByDonor({
+      reservationId,
+      listingId,
+      reason,
+      donorUser: user,
+    });
+  };
+
+  const verifyPickup = async ({
+    reservationId = null,
+    listingId = null,
+    pickupCodeInput = '',
+  }) => {
+    return verifyPickupHandoverByDonor({
+      reservationId,
+      listingId,
+      pickupCodeInput,
+      donorUser: user,
+    });
   };
 
   const cancelClaim = async ({ reservationId = null, listingId = null }) => {
     return cancelReservedClaim({ reservationId, listingId, actorUser: user });
   };
 
-  const completeDelivery = async ({ reservationId = null, listingId = null }) => {
-    return completeDeliveryByClaimant({
+  const confirmReceived = async ({ reservationId = null, listingId = null }) => {
+    return confirmReceivedByClaimant({
       reservationId,
       listingId,
       claimantUser: user,
+    });
+  };
+
+  const expireReservation = async ({ reservationId = null, listingId = null }) => {
+    return expireReservationIfOverdue({
+      reservationId,
+      listingId,
+      actorUser: user,
     });
   };
 
@@ -107,8 +153,14 @@ export function useReservations() {
     loading,
     refresh: load,
     claimFood,
-    confirmPickup,
+    acceptReservation,
+    rejectReservation,
+    verifyPickup,
     cancelClaim,
-    completeDelivery,
+    confirmReceived,
+    expireReservation,
+    // Backward-compatible aliases
+    confirmPickup: acceptReservation,
+    completeDelivery: confirmReceived,
   };
 }

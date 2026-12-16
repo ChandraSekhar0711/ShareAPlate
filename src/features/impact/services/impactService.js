@@ -42,6 +42,8 @@ export function buildImpactMetrics(listings = []) {
     (item) =>
       item.status === LISTING_STATUS.DELIVERED ||
       item.status === LISTING_STATUS.COMPLETED ||
+      item.status === LISTING_STATUS.PICKED_UP ||
+      item.status === LISTING_STATUS.READY_FOR_PICKUP ||
       item.status === LISTING_STATUS.ON_DELIVERY ||
       item.status === LISTING_STATUS.RESERVED
   ).length;

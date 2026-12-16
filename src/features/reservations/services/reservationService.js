@@ -1,23 +1,35 @@
 import {
   collection,
   doc,
-  getDoc,
   getDocs,
   limit,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
-  setDoc,
-  updateDoc,
   where,
 } from 'firebase/firestore';
 import { db, COLLECTIONS } from '@/lib/firebase';
-import { updateFoodListingStatus } from '@/features/food-listings/services/foodService';
 import {
+  canTransitionListingStatus,
+  canTransitionReservationStatus,
+  isReservationAccepted,
+  isReservationPending,
+  isReservationTerminal,
   LISTING_STATUS,
+  RESERVATION_EXPIRY_MINUTES,
   RESERVATION_STATUS,
 } from '@/features/food-listings/constants/foodCategories';
 import { createNotification } from '@/features/notifications/services/notificationService';
+
+function toIsoTimestamp(value) {
+  if (!value) return null;
+  if (typeof value?.toDate === 'function') {
+    return value.toDate().toISOString();
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
 
 function normalizeReservationDoc(item) {
   const data = item.data();
@@ -25,23 +37,67 @@ function normalizeReservationDoc(item) {
     id: item.id,
     requestId: data.requestId || item.id,
     ...data,
-    createdAt:
-      typeof data.createdAt?.toDate === 'function'
-        ? data.createdAt.toDate().toISOString()
-        : data.createdAt || new Date().toISOString(),
+    createdAt: toIsoTimestamp(data.createdAt) || new Date().toISOString(),
+    updatedAt: toIsoTimestamp(data.updatedAt),
+    acceptedAt: toIsoTimestamp(data.acceptedAt || data.pickupConfirmedAt),
+    pickedUpAt: toIsoTimestamp(data.pickedUpAt),
+    completedAt: toIsoTimestamp(data.completedAt),
+    cancelledAt: toIsoTimestamp(data.cancelledAt),
+    rejectedAt: toIsoTimestamp(data.rejectedAt),
+    expiredAt: toIsoTimestamp(data.expiredAt),
+    expiresAt: toIsoTimestamp(data.expiresAt),
   };
 }
 
-function isPendingDonorConfirmation(status) {
-  return status === RESERVATION_STATUS.RESERVED || status === 'confirmed';
+export function isReservationExpired(reservation, nowMs = Date.now()) {
+  if (!reservation) return false;
+  if (reservation.status === RESERVATION_STATUS.EXPIRED) return true;
+  if (isReservationTerminal(reservation.status)) return false;
+  if (reservation.status === RESERVATION_STATUS.PICKED_UP) return false;
+
+  const expiresIso = toIsoTimestamp(reservation.expiresAt);
+  if (!expiresIso) return false;
+  return new Date(expiresIso).getTime() <= nowMs;
 }
 
-function isImmutableReservationStatus(status) {
-  return (
-    status === RESERVATION_STATUS.CANCELLED ||
-    status === RESERVATION_STATUS.COMPLETED ||
-    status === 'picked_up'
+function computeExpiryIso(bestBefore, minutes = RESERVATION_EXPIRY_MINUTES) {
+  const now = Date.now();
+  const defaultExpiry = now + minutes * 60 * 1000;
+  if (!bestBefore) {
+    return new Date(defaultExpiry).toISOString();
+  }
+  const bestBeforeMs = new Date(bestBefore).getTime();
+  if (Number.isNaN(bestBeforeMs)) {
+    return new Date(defaultExpiry).toISOString();
+  }
+  // Cap at bestBefore if earlier, while guaranteeing at least a 15-minute minimum window
+  const minExpiry = now + 15 * 60 * 1000;
+  return new Date(Math.max(minExpiry, Math.min(defaultExpiry, bestBeforeMs))).toISOString();
+}
+
+function generatePickupCode() {
+  return `SAP-${Math.floor(1000 + Math.random() * 9000)}`;
+}
+
+async function resolveTargetReservationId(listingId, preferredReservationId = null) {
+  if (preferredReservationId) return preferredReservationId;
+  if (!listingId) return null;
+
+  // Legacy fallback only when activeReservationId is missing on an older listing doc
+  const q = query(
+    collection(db, COLLECTIONS.RESERVATIONS),
+    where('listingId', '==', listingId),
+    limit(25)
   );
+  const snap = await getDocs(q);
+  if (snap.empty) return null;
+
+  const active = snap.docs
+    .map(normalizeReservationDoc)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .find((item) => !isReservationTerminal(item.status));
+
+  return active?.id || null;
 }
 
 export async function fetchReservations(user) {
@@ -129,405 +185,666 @@ export function subscribeDonorReservations(userId, onData, onError) {
 }
 
 /**
- * Step 2 – Food Claiming:
- * Creates a brand-new reservation document with a unique request ID for every claim,
- * links listingId/donorId/claimantId, sets listing to Reserved with activeReservationId,
- * and notifies the donor. Never modifies previous cancelled requests.
+ * Step 1 – Atomic Food Claiming:
+ * Runs a Firestore transaction so concurrent users cannot claim the same listing.
+ * Creates a brand-new unique reservation document and updates listing -> reserved.
+ * Exact pickup address remains hidden on the reservation until the donor accepts.
  */
-export async function claimFoodListing(listing, user) {
+export async function claimFoodListing(listing, user, claimantProfile = null) {
   if (!user?.uid) {
     throw new Error('Please sign in to claim a food listing.');
   }
-
   if (!listing?.id) {
     throw new Error('Invalid food listing.');
   }
-
   if (listing?.donorId && listing.donorId === user.uid) {
     throw new Error('You cannot claim your own food listing.');
   }
 
   const listingRef = doc(db, COLLECTIONS.FOOD_LISTINGS, listing.id);
-  const listingSnap = await getDoc(listingRef);
-  if (!listingSnap.exists()) {
-    throw new Error('This food listing no longer exists.');
-  }
-
-  const liveListing = listingSnap.data();
-  if (liveListing.donorId === user.uid) {
-    throw new Error('You cannot claim your own food listing.');
-  }
-  if (liveListing.status !== LISTING_STATUS.AVAILABLE) {
-    throw new Error('This food listing is no longer available to claim.');
-  }
-
-  const pickupCode = `SAP-${Math.floor(100 + Math.random() * 900)}`;
-  const claimantName =
-    user.displayName || user.email?.split('@')[0] || 'Neighborhood Member';
-  const donorId = String(liveListing.donorId || listing.donorId || '');
-  const donorName = String(
-    liveListing.donorName || listing.donorName || 'Community Donor'
-  );
-  const listingTitle = String(
-    liveListing.title || listing.title || 'Community Meal'
-  );
-
-  // Allocate a new unique Firestore document ID for this claim request
   const reservationRef = doc(collection(db, COLLECTIONS.RESERVATIONS));
   const uniqueRequestId = reservationRef.id;
+  const pickupCode = generatePickupCode();
 
-  const firestorePayload = {
-    requestId: uniqueRequestId,
-    listingId: String(listing.id),
-    listingTitle,
-    donorId,
-    donorName,
-    claimantId: user.uid,
-    claimantName,
-    pickupCode,
-    pickupAddress: String(liveListing.pickupAddress || listing.pickupAddress || '').trim(),
-    neighborhood: String(liveListing.neighborhood || listing.neighborhood || '').trim(),
-    coordinates:
-      liveListing.coordinates &&
-      typeof liveListing.coordinates.lat === 'number' &&
-      typeof liveListing.coordinates.lng === 'number'
-        ? { lat: liveListing.coordinates.lat, lng: liveListing.coordinates.lng }
-        : null,
-    status: RESERVATION_STATUS.RESERVED,
-    pickupConfirmed: false,
-  };
+  const claimantName = String(
+    claimantProfile?.displayName ||
+      user.displayName ||
+      user.email?.split('@')[0] ||
+      'Neighborhood Member'
+  ).trim();
+  const claimantEmail = String(claimantProfile?.email || user.email || '').trim();
+  const claimantNeighborhood = String(claimantProfile?.neighborhood || '').trim();
+  const claimantRole = String(claimantProfile?.role || 'recipient').trim();
+  const claimantVerified = Boolean(claimantProfile?.verified);
 
-  await setDoc(reservationRef, {
-    ...firestorePayload,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+  const txResult = await runTransaction(db, async (tx) => {
+    const listingSnap = await tx.get(listingRef);
+    if (!listingSnap.exists()) {
+      throw new Error('This food listing no longer exists.');
+    }
 
-  await updateFoodListingStatus(listing.id, LISTING_STATUS.RESERVED, {
-    extraFields: {
+    const liveListing = listingSnap.data();
+    if (liveListing.donorId === user.uid) {
+      throw new Error('You cannot claim your own food listing.');
+    }
+
+    if (liveListing.status !== LISTING_STATUS.AVAILABLE) {
+      throw new Error(
+        'This food listing has already been claimed by another neighbor.'
+      );
+    }
+
+    if (!canTransitionListingStatus(liveListing.status, LISTING_STATUS.RESERVED)) {
+      throw new Error('This listing is not currently open for pickup requests.');
+    }
+
+    const donorId = String(liveListing.donorId || listing.donorId || '');
+    const donorName = String(
+      liveListing.donorName || listing.donorName || 'Community Donor'
+    );
+    const listingTitle = String(
+      liveListing.title || listing.title || 'Community Meal'
+    );
+    const expiresAt = computeExpiryIso(liveListing.bestBefore || listing.bestBefore);
+
+    // Protect exact donor pickup address & contact until donor accepts the request
+    const reservationPayload = {
+      requestId: uniqueRequestId,
+      listingId: String(listing.id),
+      listingTitle,
+      listingServings: Number(liveListing.servings || listing.servings || 1),
+      listingCategory: String(liveListing.category || listing.category || 'prepared-meals'),
+      listingBestBefore: liveListing.bestBefore || listing.bestBefore || null,
+      donorId,
+      donorName,
+      claimantId: user.uid,
+      claimantName,
+      claimantEmail,
+      claimantNeighborhood,
+      claimantRole,
+      claimantVerified,
+      pickupCode,
+      neighborhood: String(liveListing.neighborhood || listing.neighborhood || '').trim(),
+      pickupAddress: '',
+      pickupInstructions: '',
+      donorContact: '',
+      coordinates: null,
+      status: RESERVATION_STATUS.RESERVED,
+      pickupConfirmed: false,
+      expiresAt,
+    };
+
+    tx.set(reservationRef, {
+      ...reservationPayload,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    tx.update(listingRef, {
+      status: LISTING_STATUS.RESERVED,
       activeReservationId: uniqueRequestId,
+      activeReservationExpiresAt: expiresAt,
       claimedById: user.uid,
       claimedByName: claimantName,
       pickupCode,
-    },
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      reservation: {
+        id: uniqueRequestId,
+        ...reservationPayload,
+        createdAt: new Date().toISOString(),
+      },
+      donorId,
+      listingTitle,
+    };
   });
 
-  if (donorId) {
+  if (txResult.donorId) {
     try {
       await createNotification({
-        userId: donorId,
+        userId: txResult.donorId,
         type: 'reservation',
+        eventType: 'claim_requested',
+        eventKey: `claim_requested:${uniqueRequestId}`,
+        link: '/my-listings',
         listingId: String(listing.id),
         reservationId: uniqueRequestId,
-        title: `New claim request for ${listingTitle}`,
-        message: `${claimantName} claimed your listing (Pickup code ${pickupCode}). Review and confirm pickup to start delivery.`,
+        title: `New pickup request for ${txResult.listingTitle}`,
+        message: `${claimantName} requested self-pickup for "${txResult.listingTitle}" (Code ${pickupCode}). Review and accept or reject in My Listings.`,
       });
     } catch (err) {
       console.warn('Unable to send claim notification to donor:', err?.message || err);
     }
   }
 
-  return {
-    id: uniqueRequestId,
-    ...firestorePayload,
-    createdAt: new Date().toISOString(),
-  };
+  return txResult.reservation;
 }
 
 /**
- * Resolves the single active reservation document by unique ID first.
- * Never returns a Cancelled or Completed reservation.
+ * Step 2 – Donor Accepts Pickup Request:
+ * Atomically transitions reservation -> accepted and listing -> ready_for_pickup,
+ * unlocks donor's pickup address, coordinates, and instructions onto the reservation,
+ * and notifies the claimant with directions & pickup instructions.
  */
-async function findActiveReservationForListing(
-  listingId,
-  preferredReservationId = null,
-  allowedStatuses = null
-) {
-  const matchesAllowed = (res) => {
-    if (!res || isImmutableReservationStatus(res.status)) return false;
-    if (Array.isArray(allowedStatuses) && allowedStatuses.length > 0) {
-      return allowedStatuses.includes(res.status);
-    }
-    return (
-      isPendingDonorConfirmation(res.status) ||
-      res.status === RESERVATION_STATUS.ON_DELIVERY
-    );
-  };
-
-  if (preferredReservationId) {
-    const snap = await getDoc(doc(db, COLLECTIONS.RESERVATIONS, preferredReservationId));
-    if (snap.exists()) {
-      const normalized = normalizeReservationDoc(snap);
-      return matchesAllowed(normalized) ? normalized : null;
-    }
-    return null;
-  }
-
-  if (!listingId) return null;
-
-  // Legacy fallback only when listing.activeReservationId is absent
-  const q = query(
-    collection(db, COLLECTIONS.RESERVATIONS),
-    where('listingId', '==', listingId),
-    limit(25)
-  );
-  const snap = await getDocs(q);
-  if (snap.empty) return null;
-
-  const docs = snap.docs
-    .map(normalizeReservationDoc)
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-
-  return docs.find(matchesAllowed) || null;
-}
-
-/**
- * Step 3 & Step 4 – Pickup Confirmation & Delivery in Progress:
- * Donor confirms pickup -> ONLY the currently active claim request ID and listing update to onDelivery ->
- * claimant is notified and receives the Get Directions option.
- */
-export async function confirmPickupByDonor({ reservationId = null, listingId = null, donorUser }) {
+export async function acceptReservationByDonor({
+  reservationId = null,
+  listingId = null,
+  donorUser,
+  pickupInstructions = '',
+}) {
   if (!donorUser?.uid) {
-    throw new Error('Please sign in to confirm pickup.');
+    throw new Error('Please sign in to accept this pickup request.');
   }
 
-  let resolvedListingId = listingId;
-  let requestedReservation = null;
+  const resolvedResId = await resolveTargetReservationId(listingId, reservationId);
+  if (!resolvedResId) {
+    throw new Error('No active pickup request found for this listing.');
+  }
 
-  if (reservationId) {
-    const resSnap = await getDoc(doc(db, COLLECTIONS.RESERVATIONS, reservationId));
-    if (resSnap.exists()) {
-      requestedReservation = normalizeReservationDoc(resSnap);
-      if (!resolvedListingId) {
-        resolvedListingId = requestedReservation.listingId;
-      }
+  const reservationRef = doc(db, COLLECTIONS.RESERVATIONS, resolvedResId);
+
+  const txResult = await runTransaction(db, async (tx) => {
+    const resSnap = await tx.get(reservationRef);
+    if (!resSnap.exists()) {
+      throw new Error('Pickup request not found.');
     }
-  }
 
-  if (!resolvedListingId) {
-    throw new Error('Could not find the associated food listing.');
-  }
+    const reservation = normalizeReservationDoc(resSnap);
+    const resolvedListingId = listingId || reservation.listingId;
+    if (!resolvedListingId) {
+      throw new Error('Associated food listing could not be found.');
+    }
 
-  const listingRef = doc(db, COLLECTIONS.FOOD_LISTINGS, resolvedListingId);
-  const listingSnap = await getDoc(listingRef);
-  if (!listingSnap.exists()) {
-    throw new Error('Food listing not found.');
-  }
+    const listingRef = doc(db, COLLECTIONS.FOOD_LISTINGS, resolvedListingId);
+    const listingSnap = await tx.get(listingRef);
+    if (!listingSnap.exists()) {
+      throw new Error('Food listing not found.');
+    }
 
-  const listingData = listingSnap.data();
-  if (listingData.donorId !== donorUser.uid) {
-    throw new Error('Only the donor who created this listing can confirm pickup.');
-  }
+    const listingData = listingSnap.data();
 
-  if (listingData.status !== LISTING_STATUS.RESERVED) {
-    throw new Error(
-      `Pickup can only be confirmed when the listing is Reserved (current status: ${listingData.status}).`
-    );
-  }
+    if (listingData.donorId !== donorUser.uid) {
+      throw new Error('Only the donor who created this listing can accept pickup requests.');
+    }
 
-  if (
-    listingData.activeReservationId &&
-    reservationId &&
-    listingData.activeReservationId !== reservationId
-  ) {
-    throw new Error(
-      'This claim request is no longer active. Please confirm only the latest active claim request.'
-    );
-  }
+    if (
+      listingData.activeReservationId &&
+      listingData.activeReservationId !== reservation.id
+    ) {
+      throw new Error(
+        'This request is no longer active and cannot overwrite a newer reservation.'
+      );
+    }
 
-  const targetReservationId = listingData.activeReservationId || reservationId || null;
-  let reservation = null;
+    if (isReservationTerminal(reservation.status)) {
+      throw new Error(
+        `This pickup request is already ${reservation.status} and cannot be accepted.`
+      );
+    }
 
-  if (
-    requestedReservation &&
-    (!targetReservationId || requestedReservation.id === targetReservationId)
-  ) {
-    reservation = requestedReservation;
-  } else {
-    reservation = await findActiveReservationForListing(
-      resolvedListingId,
-      targetReservationId,
-      [RESERVATION_STATUS.RESERVED, 'confirmed']
-    );
-  }
+    if (isReservationExpired(reservation)) {
+      throw new Error(
+        'This pickup request has expired. Please reopen the listing for a new claim.'
+      );
+    }
 
-  if (!reservation?.id) {
-    throw new Error('No active claim request found for this listing.');
-  }
+    if (!canTransitionReservationStatus(reservation.status, RESERVATION_STATUS.ACCEPTED)) {
+      throw new Error(
+        `Cannot accept pickup request from status "${reservation.status}".`
+      );
+    }
 
-  if (reservation.status === RESERVATION_STATUS.CANCELLED) {
-    throw new Error('A cancelled claim request cannot be confirmed.');
-  }
+    if (!canTransitionListingStatus(listingData.status, LISTING_STATUS.READY_FOR_PICKUP)) {
+      throw new Error(
+        `Listing must be Reserved before accepting pickup (current status: ${listingData.status}).`
+      );
+    }
 
-  if (!isPendingDonorConfirmation(reservation.status)) {
-    throw new Error(
-      `This claim cannot be confirmed in its current state (${reservation.status}).`
-    );
-  }
+    const unlockedAddress = String(listingData.pickupAddress || '').trim();
+    const unlockedInstructions = String(
+      pickupInstructions || listingData.pickupInstructions || unlockedAddress || ''
+    ).trim();
+    const unlockedContact = String(listingData.contactInfo || '').trim();
+    const unlockedCoordinates =
+      listingData.coordinates &&
+      typeof listingData.coordinates.lat === 'number' &&
+      typeof listingData.coordinates.lng === 'number'
+        ? { lat: listingData.coordinates.lat, lng: listingData.coordinates.lng }
+        : null;
+    const extendedExpiresAt = computeExpiryIso(listingData.bestBefore);
 
-  // Update ONLY this specific active claim request document
-  await updateDoc(doc(db, COLLECTIONS.RESERVATIONS, reservation.id), {
-    status: RESERVATION_STATUS.ON_DELIVERY,
-    pickupConfirmed: true,
-    donorId: donorUser.uid,
-    pickupConfirmedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+    tx.update(reservationRef, {
+      status: RESERVATION_STATUS.ACCEPTED,
+      donorId: donorUser.uid,
+      pickupAddress: unlockedAddress,
+      pickupInstructions: unlockedInstructions,
+      donorContact: unlockedContact,
+      coordinates: unlockedCoordinates,
+      pickupConfirmed: false,
+      acceptedAt: serverTimestamp(),
+      expiresAt: extendedExpiresAt,
+      updatedAt: serverTimestamp(),
+    });
 
-  await updateFoodListingStatus(resolvedListingId, LISTING_STATUS.ON_DELIVERY, {
-    extraFields: {
+    tx.update(listingRef, {
+      status: LISTING_STATUS.READY_FOR_PICKUP,
       activeReservationId: reservation.id,
-      pickupConfirmedAt: serverTimestamp(),
-    },
+      activeReservationExpiresAt: extendedExpiresAt,
+      acceptedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      listingId: resolvedListingId,
+      reservationId: reservation.id,
+      claimantId: reservation.claimantId || listingData.claimedById || null,
+      donorName: listingData.donorName || 'The donor',
+      title: listingData.title || reservation.listingTitle,
+      pickupCode: reservation.pickupCode || listingData.pickupCode || '',
+      pickupAddress: unlockedAddress,
+      pickupInstructions: unlockedInstructions,
+      neighborhood: listingData.neighborhood || reservation.neighborhood || '',
+      coordinates: unlockedCoordinates,
+      status: LISTING_STATUS.READY_FOR_PICKUP,
+    };
   });
 
-  const claimantId = reservation.claimantId || listingData.claimedById || null;
-  if (claimantId) {
+  if (txResult.claimantId) {
+    const instructionSnippet = txResult.pickupInstructions
+      ? ` Pickup details: ${txResult.pickupInstructions}.`
+      : txResult.pickupAddress
+        ? ` Pickup location: ${txResult.pickupAddress}.`
+        : '';
+
     try {
       await createNotification({
-        userId: claimantId,
+        userId: txResult.claimantId,
         type: 'reservation',
-        listingId: resolvedListingId,
-        reservationId: reservation.id,
-        title: `Pickup confirmed — onDelivery`,
-        message: `${listingData.donorName || 'The donor'} confirmed your pickup for "${listingData.title}". Open My Claimed Pickups to use Get Directions and navigate to the pickup location.`,
+        eventType: 'reservation_accepted',
+        eventKey: `reservation_accepted:${txResult.reservationId}`,
+        link: '/dashboard',
+        listingId: txResult.listingId,
+        reservationId: txResult.reservationId,
+        title: `Pickup request accepted — ${txResult.title}`,
+        message: `${txResult.donorName} accepted your pickup request! Show code ${txResult.pickupCode} at handover.${instructionSnippet} Open My Claimed Pickups for Get Directions.`,
       });
     } catch (err) {
-      console.warn('Unable to send pickup confirmation notification:', err?.message || err);
+      console.warn('Unable to send acceptance notification:', err?.message || err);
     }
   }
 
-  return {
-    listingId: resolvedListingId,
-    reservationId: reservation.id,
-    status: LISTING_STATUS.ON_DELIVERY,
-    title: listingData.title,
-    pickupAddress: listingData.pickupAddress || reservation.pickupAddress || '',
-    neighborhood: listingData.neighborhood || reservation.neighborhood || '',
-    coordinates: listingData.coordinates || reservation.coordinates || null,
-  };
+  return txResult;
 }
 
 /**
- * Cancel / Decline a Reserved claim before pickup confirmation:
- * Marks ONLY that specific claim request Cancelled and reopens the listing as Available.
- * Previous cancelled requests remain untouched permanently.
+ * Step 2b – Donor Rejects Pickup Request:
+ * Atomically marks ONLY this reservation `rejected`, restores listing to `available`,
+ * clears active reservation references, and notifies the claimant.
  */
-export async function cancelReservedClaim({ reservationId = null, listingId = null, actorUser }) {
-  if (!actorUser?.uid) {
-    throw new Error('Please sign in to cancel this claim.');
+export async function rejectReservationByDonor({
+  reservationId = null,
+  listingId = null,
+  donorUser,
+  reason = '',
+}) {
+  if (!donorUser?.uid) {
+    throw new Error('Please sign in to reject this pickup request.');
   }
 
-  let resolvedListingId = listingId;
-  let requestedReservation = null;
+  const resolvedResId = await resolveTargetReservationId(listingId, reservationId);
+  if (!resolvedResId) {
+    throw new Error('No active pickup request found to reject.');
+  }
 
-  if (reservationId) {
-    const resSnap = await getDoc(doc(db, COLLECTIONS.RESERVATIONS, reservationId));
-    if (resSnap.exists()) {
-      requestedReservation = normalizeReservationDoc(resSnap);
-      if (!resolvedListingId) resolvedListingId = requestedReservation.listingId;
+  const reservationRef = doc(db, COLLECTIONS.RESERVATIONS, resolvedResId);
+
+  const txResult = await runTransaction(db, async (tx) => {
+    const resSnap = await tx.get(reservationRef);
+    if (!resSnap.exists()) {
+      throw new Error('Pickup request not found.');
     }
-  }
 
-  if (!resolvedListingId) {
-    throw new Error('Food listing not found.');
-  }
+    const reservation = normalizeReservationDoc(resSnap);
+    const resolvedListingId = listingId || reservation.listingId;
+    if (!resolvedListingId) {
+      throw new Error('Associated food listing could not be found.');
+    }
 
-  const listingSnap = await getDoc(doc(db, COLLECTIONS.FOOD_LISTINGS, resolvedListingId));
-  if (!listingSnap.exists()) {
-    throw new Error('Food listing not found.');
-  }
+    const listingRef = doc(db, COLLECTIONS.FOOD_LISTINGS, resolvedListingId);
+    const listingSnap = await tx.get(listingRef);
+    if (!listingSnap.exists()) {
+      throw new Error('Food listing not found.');
+    }
 
-  const listingData = listingSnap.data();
+    const listingData = listingSnap.data();
 
-  if (
-    listingData.activeReservationId &&
-    reservationId &&
-    listingData.activeReservationId !== reservationId
-  ) {
-    throw new Error('This claim request is no longer active.');
-  }
+    if (listingData.donorId !== donorUser.uid) {
+      throw new Error('Only the donor who created this listing can reject pickup requests.');
+    }
 
-  const targetReservationId = reservationId || listingData.activeReservationId || null;
-  let reservation = null;
+    if (
+      listingData.activeReservationId &&
+      listingData.activeReservationId !== reservation.id
+    ) {
+      throw new Error('This pickup request is no longer active.');
+    }
 
-  if (
-    requestedReservation &&
-    (!targetReservationId || requestedReservation.id === targetReservationId)
-  ) {
-    reservation = requestedReservation;
-  } else {
-    reservation = await findActiveReservationForListing(
-      resolvedListingId,
-      targetReservationId,
-      [RESERVATION_STATUS.RESERVED, 'confirmed']
-    );
-  }
+    if (isReservationTerminal(reservation.status)) {
+      throw new Error(`This pickup request is already ${reservation.status}.`);
+    }
 
-  if (!reservation?.id) {
-    throw new Error('No active claim request found to cancel.');
-  }
+    if (!canTransitionReservationStatus(reservation.status, RESERVATION_STATUS.REJECTED)) {
+      throw new Error(
+        'Only pending pickup requests can be rejected. Use cancel for accepted pickups.'
+      );
+    }
 
-  if (reservation.status === RESERVATION_STATUS.CANCELLED) {
-    throw new Error('This claim request is already cancelled.');
-  }
+    if (!canTransitionListingStatus(listingData.status, LISTING_STATUS.AVAILABLE)) {
+      throw new Error('This listing cannot be restored to Available from its current state.');
+    }
 
-  if (!isPendingDonorConfirmation(reservation.status)) {
-    throw new Error(
-      'Only Reserved claims awaiting pickup confirmation can be cancelled or declined.'
-    );
-  }
+    const trimmedReason = String(reason || '').trim().slice(0, 240);
 
-  const isDonor = listingData.donorId === actorUser.uid;
-  const isClaimant =
-    reservation.claimantId === actorUser.uid ||
-    listingData.claimedById === actorUser.uid;
+    tx.update(reservationRef, {
+      status: RESERVATION_STATUS.REJECTED,
+      rejectedBy: donorUser.uid,
+      rejectionReason: trimmedReason,
+      rejectedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
 
-  if (!isDonor && !isClaimant) {
-    throw new Error('You do not have permission to cancel this claim.');
-  }
-
-  if (listingData.status !== LISTING_STATUS.RESERVED) {
-    throw new Error(
-      'Only Reserved claims awaiting pickup confirmation can be released or declined.'
-    );
-  }
-
-  // Mark ONLY this specific claim request Cancelled permanently
-  await updateDoc(doc(db, COLLECTIONS.RESERVATIONS, reservation.id), {
-    status: RESERVATION_STATUS.CANCELLED,
-    cancelledAt: serverTimestamp(),
-    cancelledBy: actorUser.uid,
-    updatedAt: serverTimestamp(),
-  });
-
-  // Reopen listing as Available with activeReservationId cleared for the next unique claim
-  await updateFoodListingStatus(resolvedListingId, LISTING_STATUS.AVAILABLE, {
-    extraFields: {
+    tx.update(listingRef, {
+      status: LISTING_STATUS.AVAILABLE,
       activeReservationId: null,
+      activeReservationExpiresAt: null,
       claimedById: null,
       claimedByName: null,
       pickupCode: null,
-    },
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      listingId: resolvedListingId,
+      reservationId: reservation.id,
+      claimantId: reservation.claimantId || listingData.claimedById || null,
+      donorName: listingData.donorName || 'The donor',
+      title: listingData.title || reservation.listingTitle,
+      reason: trimmedReason,
+      status: LISTING_STATUS.AVAILABLE,
+    };
   });
 
-  const targetUserId = isDonor
-    ? reservation.claimantId || listingData.claimedById
-    : listingData.donorId;
-
-  if (targetUserId && targetUserId !== actorUser.uid) {
+  if (txResult.claimantId && txResult.claimantId !== donorUser.uid) {
     try {
       await createNotification({
-        userId: targetUserId,
+        userId: txResult.claimantId,
         type: 'reservation',
-        listingId: resolvedListingId,
-        reservationId: reservation.id,
-        title: isDonor
-          ? `Pickup request declined for ${listingData.title}`
-          : `Claim cancelled for ${listingData.title}`,
-        message: isDonor
-          ? `${listingData.donorName || 'The donor'} declined the pickup request. The listing has been reopened.`
-          : `${reservation.claimantName || 'The claimant'} cancelled their claim. Your listing is Available again.`,
+        eventType: 'reservation_rejected',
+        eventKey: `reservation_rejected:${txResult.reservationId}`,
+        link: '/dashboard',
+        listingId: txResult.listingId,
+        reservationId: txResult.reservationId,
+        title: `Pickup request declined — ${txResult.title}`,
+        message: txResult.reason
+          ? `${txResult.donorName} could not accept your pickup request for "${txResult.title}": ${txResult.reason}`
+          : `${txResult.donorName} declined your pickup request for "${txResult.title}". Browse nearby listings for other available meals.`,
+      });
+    } catch {
+      // Non-blocking notification
+    }
+  }
+
+  return txResult;
+}
+
+/**
+ * Step 3 – Self-Pickup Handover Verification:
+ * Donor verifies the claimant's pickup code during in-person handover.
+ * Atomically transitions reservation -> picked_up and listing -> picked_up,
+ * marks pickupConfirmed: true, and notifies the claimant to Confirm Received.
+ */
+export async function verifyPickupHandoverByDonor({
+  reservationId = null,
+  listingId = null,
+  pickupCodeInput = '',
+  donorUser,
+}) {
+  if (!donorUser?.uid) {
+    throw new Error('Please sign in to verify pickup.');
+  }
+
+  const normalizedInput = String(pickupCodeInput || '').trim().toUpperCase();
+  if (!normalizedInput) {
+    throw new Error('Enter the claimant’s pickup verification code to confirm handover.');
+  }
+
+  const resolvedResId = await resolveTargetReservationId(listingId, reservationId);
+  if (!resolvedResId) {
+    throw new Error('No active accepted pickup found for this listing.');
+  }
+
+  const reservationRef = doc(db, COLLECTIONS.RESERVATIONS, resolvedResId);
+
+  const txResult = await runTransaction(db, async (tx) => {
+    const resSnap = await tx.get(reservationRef);
+    if (!resSnap.exists()) {
+      throw new Error('Pickup reservation not found.');
+    }
+
+    const reservation = normalizeReservationDoc(resSnap);
+    const resolvedListingId = listingId || reservation.listingId;
+    if (!resolvedListingId) {
+      throw new Error('Associated food listing could not be found.');
+    }
+
+    const listingRef = doc(db, COLLECTIONS.FOOD_LISTINGS, resolvedListingId);
+    const listingSnap = await tx.get(listingRef);
+    if (!listingSnap.exists()) {
+      throw new Error('Food listing not found.');
+    }
+
+    const listingData = listingSnap.data();
+
+    if (listingData.donorId !== donorUser.uid) {
+      throw new Error('Only the donor can verify pickup handover.');
+    }
+
+    if (
+      listingData.activeReservationId &&
+      listingData.activeReservationId !== reservation.id
+    ) {
+      throw new Error('This reservation is no longer the active pickup for this listing.');
+    }
+
+    if (isReservationTerminal(reservation.status)) {
+      throw new Error(`This reservation is already ${reservation.status}.`);
+    }
+
+    if (isReservationExpired(reservation)) {
+      throw new Error('This pickup window has expired.');
+    }
+
+    if (!canTransitionReservationStatus(reservation.status, RESERVATION_STATUS.PICKED_UP)) {
+      throw new Error(
+        `Pickup must be accepted before verifying handover (current status: ${reservation.status}).`
+      );
+    }
+
+    if (!canTransitionListingStatus(listingData.status, LISTING_STATUS.PICKED_UP)) {
+      throw new Error(
+        `Listing must be Ready for Pickup before handover verification (current status: ${listingData.status}).`
+      );
+    }
+
+    const expectedCode = String(reservation.pickupCode || listingData.pickupCode || '')
+      .trim()
+      .toUpperCase();
+    if (!expectedCode || normalizedInput !== expectedCode) {
+      throw new Error(
+        'Pickup code does not match. Ask the claimant for the code shown in My Claimed Pickups.'
+      );
+    }
+
+    tx.update(reservationRef, {
+      status: RESERVATION_STATUS.PICKED_UP,
+      pickupConfirmed: true,
+      pickedUpAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    tx.update(listingRef, {
+      status: LISTING_STATUS.PICKED_UP,
+      pickupConfirmed: true,
+      pickedUpAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      listingId: resolvedListingId,
+      reservationId: reservation.id,
+      claimantId: reservation.claimantId || listingData.claimedById || null,
+      donorName: listingData.donorName || 'The donor',
+      title: listingData.title || reservation.listingTitle,
+      status: LISTING_STATUS.PICKED_UP,
+    };
+  });
+
+  if (txResult.claimantId) {
+    try {
+      await createNotification({
+        userId: txResult.claimantId,
+        type: 'reservation',
+        eventType: 'pickup_verified',
+        eventKey: `pickup_verified:${txResult.reservationId}`,
+        link: '/dashboard',
+        listingId: txResult.listingId,
+        reservationId: txResult.reservationId,
+        title: `Pickup verified — ${txResult.title}`,
+        message: `${txResult.donorName} verified your pickup code for "${txResult.title}". Tap "Confirm Received" in My Claimed Pickups to complete the handoff.`,
+      });
+    } catch (err) {
+      console.warn('Unable to send pickup verification notification:', err?.message || err);
+    }
+  }
+
+  return txResult;
+}
+
+/**
+ * Cancel an active Reserved or Accepted claim before handover:
+ * Atomically marks ONLY this reservation `cancelled`, restores listing to `available`,
+ * clears active reservation references, and notifies the other party.
+ */
+export async function cancelReservedClaim({ reservationId = null, listingId = null, actorUser }) {
+  if (!actorUser?.uid) {
+    throw new Error('Please sign in to cancel this pickup request.');
+  }
+
+  const resolvedResId = await resolveTargetReservationId(listingId, reservationId);
+  if (!resolvedResId) {
+    throw new Error('No active reservation found to cancel.');
+  }
+
+  const reservationRef = doc(db, COLLECTIONS.RESERVATIONS, resolvedResId);
+
+  const txResult = await runTransaction(db, async (tx) => {
+    const resSnap = await tx.get(reservationRef);
+    if (!resSnap.exists()) {
+      throw new Error('Pickup reservation not found.');
+    }
+
+    const reservation = normalizeReservationDoc(resSnap);
+    const resolvedListingId = listingId || reservation.listingId;
+    if (!resolvedListingId) {
+      throw new Error('Associated food listing not found.');
+    }
+
+    const listingRef = doc(db, COLLECTIONS.FOOD_LISTINGS, resolvedListingId);
+    const listingSnap = await tx.get(listingRef);
+    if (!listingSnap.exists()) {
+      throw new Error('Food listing not found.');
+    }
+
+    const listingData = listingSnap.data();
+
+    if (
+      listingData.activeReservationId &&
+      listingData.activeReservationId !== reservation.id
+    ) {
+      throw new Error('This pickup request is no longer active.');
+    }
+
+    if (isReservationTerminal(reservation.status)) {
+      throw new Error(`This pickup request is already ${reservation.status}.`);
+    }
+
+    if (!canTransitionReservationStatus(reservation.status, RESERVATION_STATUS.CANCELLED)) {
+      throw new Error('This pickup can no longer be cancelled after handover.');
+    }
+
+    const isDonor = listingData.donorId === actorUser.uid;
+    const isClaimant =
+      reservation.claimantId === actorUser.uid ||
+      listingData.claimedById === actorUser.uid;
+
+    if (!isDonor && !isClaimant) {
+      throw new Error('You do not have permission to cancel this pickup.');
+    }
+
+    if (!canTransitionListingStatus(listingData.status, LISTING_STATUS.AVAILABLE)) {
+      throw new Error('This listing can no longer be reopened after handover.');
+    }
+
+    tx.update(reservationRef, {
+      status: RESERVATION_STATUS.CANCELLED,
+      cancelledBy: actorUser.uid,
+      cancelledAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    tx.update(listingRef, {
+      status: LISTING_STATUS.AVAILABLE,
+      activeReservationId: null,
+      activeReservationExpiresAt: null,
+      claimedById: null,
+      claimedByName: null,
+      pickupCode: null,
+      pickupConfirmed: false,
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      listingId: resolvedListingId,
+      reservationId: reservation.id,
+      isDonor,
+      targetUserId: isDonor
+        ? reservation.claimantId || listingData.claimedById
+        : listingData.donorId,
+      donorName: listingData.donorName || 'The donor',
+      claimantName: reservation.claimantName || listingData.claimedByName || 'The claimant',
+      title: listingData.title || reservation.listingTitle,
+      status: LISTING_STATUS.AVAILABLE,
+    };
+  });
+
+  if (txResult.targetUserId && txResult.targetUserId !== actorUser.uid) {
+    try {
+      await createNotification({
+        userId: txResult.targetUserId,
+        type: 'reservation',
+        eventType: 'reservation_cancelled',
+        eventKey: `reservation_cancelled:${txResult.reservationId}`,
+        link: txResult.isDonor ? '/dashboard' : '/my-listings',
+        listingId: txResult.listingId,
+        reservationId: txResult.reservationId,
+        title: txResult.isDonor
+          ? `Pickup cancelled by donor — ${txResult.title}`
+          : `Pickup request cancelled — ${txResult.title}`,
+        message: txResult.isDonor
+          ? `${txResult.donorName} cancelled the pickup for "${txResult.title}". The listing has been reopened.`
+          : `${txResult.claimantName} cancelled their pickup request for "${txResult.title}". Your listing is Available again.`,
       });
     } catch {
       // Non-blocking notification
@@ -535,131 +852,257 @@ export async function cancelReservedClaim({ reservationId = null, listingId = nu
   }
 
   return {
-    listingId: resolvedListingId,
-    reservationId: reservation.id,
+    listingId: txResult.listingId,
+    reservationId: txResult.reservationId,
     status: LISTING_STATUS.AVAILABLE,
   };
 }
 
 /**
- * Step 5 – Delivery Completion:
- * Claimant marks ONLY the currently active onDelivery claim request as Completed ->
- * donor listing updates to Delivered. Previous cancelled requests remain Cancelled.
+ * Step 4 – Completion (Claimant Confirms Received):
+ * Atomically transitions reservation -> completed and listing -> delivered,
+ * records completion timestamps, and notifies the donor.
+ * Supports picked_up (standard flow) and legacy onDelivery records.
  */
-export async function completeDeliveryByClaimant({
+export async function confirmReceivedByClaimant({
   reservationId = null,
   listingId = null,
   claimantUser,
 }) {
   if (!claimantUser?.uid) {
-    throw new Error('Please sign in to complete delivery.');
+    throw new Error('Please sign in to confirm receipt.');
   }
 
-  let requestedReservation = null;
-  let resolvedListingId = listingId;
+  const resolvedResId = await resolveTargetReservationId(listingId, reservationId);
+  if (!resolvedResId) {
+    throw new Error('No active pickup reservation found to complete.');
+  }
 
-  if (reservationId) {
-    const resSnap = await getDoc(doc(db, COLLECTIONS.RESERVATIONS, reservationId));
-    if (resSnap.exists()) {
-      requestedReservation = normalizeReservationDoc(resSnap);
-      if (!resolvedListingId) resolvedListingId = requestedReservation.listingId;
+  const reservationRef = doc(db, COLLECTIONS.RESERVATIONS, resolvedResId);
+
+  const txResult = await runTransaction(db, async (tx) => {
+    const resSnap = await tx.get(reservationRef);
+    if (!resSnap.exists()) {
+      throw new Error('Pickup reservation not found.');
     }
-  }
 
-  if (!resolvedListingId) {
-    throw new Error('Associated food listing could not be found.');
-  }
+    const reservation = normalizeReservationDoc(resSnap);
+    const resolvedListingId = listingId || reservation.listingId;
+    if (!resolvedListingId) {
+      throw new Error('Associated food listing could not be found.');
+    }
 
-  const listingSnap = await getDoc(doc(db, COLLECTIONS.FOOD_LISTINGS, resolvedListingId));
-  if (!listingSnap.exists()) {
-    throw new Error('Food listing not found.');
-  }
+    const listingRef = doc(db, COLLECTIONS.FOOD_LISTINGS, resolvedListingId);
+    const listingSnap = await tx.get(listingRef);
+    if (!listingSnap.exists()) {
+      throw new Error('Food listing not found.');
+    }
 
-  const listingData = listingSnap.data();
+    const listingData = listingSnap.data();
 
-  if (
-    listingData.activeReservationId &&
-    reservationId &&
-    listingData.activeReservationId !== reservationId
-  ) {
-    throw new Error('Only the currently active claim request can be marked as Completed.');
-  }
+    if (
+      listingData.activeReservationId &&
+      listingData.activeReservationId !== reservation.id
+    ) {
+      throw new Error('Only the currently active pickup reservation can be completed.');
+    }
 
-  const targetReservationId = listingData.activeReservationId || reservationId || null;
-  let reservation = null;
+    if (isReservationTerminal(reservation.status)) {
+      throw new Error(`This pickup reservation is already ${reservation.status}.`);
+    }
 
-  if (
-    requestedReservation &&
-    (!targetReservationId || requestedReservation.id === targetReservationId)
-  ) {
-    reservation = requestedReservation;
-  } else {
-    reservation = await findActiveReservationForListing(
-      resolvedListingId,
-      targetReservationId,
-      [RESERVATION_STATUS.ON_DELIVERY]
-    );
-  }
+    const effectiveClaimantId = reservation.claimantId || listingData.claimedById;
+    if (effectiveClaimantId !== claimantUser.uid) {
+      throw new Error('Only the assigned claimant can confirm receipt.');
+    }
 
-  if (!reservation?.id) {
-    throw new Error('No active delivery request found for this listing.');
-  }
+    if (!canTransitionReservationStatus(reservation.status, RESERVATION_STATUS.COMPLETED)) {
+      throw new Error(
+        'Please wait for the donor to verify your pickup code at handover before confirming receipt.'
+      );
+    }
 
-  if (reservation.status === RESERVATION_STATUS.CANCELLED) {
-    throw new Error('A cancelled claim request cannot be marked as Completed.');
-  }
+    if (!canTransitionListingStatus(listingData.status, LISTING_STATUS.DELIVERED)) {
+      throw new Error(
+        `Listing cannot be marked Delivered from status "${listingData.status}".`
+      );
+    }
 
-  const effectiveClaimantId = reservation.claimantId || listingData.claimedById;
-  if (effectiveClaimantId !== claimantUser.uid) {
-    throw new Error('Only the claimant can mark this delivery as Completed.');
-  }
+    tx.update(reservationRef, {
+      status: RESERVATION_STATUS.COMPLETED,
+      pickupConfirmed: true,
+      completedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
 
-  if (listingData.status !== LISTING_STATUS.ON_DELIVERY) {
-    throw new Error(
-      `Delivery can only be marked Completed while status is onDelivery (current status: ${listingData.status}).`
-    );
-  }
-
-  if (reservation.status !== RESERVATION_STATUS.ON_DELIVERY) {
-    throw new Error(
-      `Reservation must be in onDelivery status before completion (current status: ${reservation.status}).`
-    );
-  }
-
-  // Update ONLY this specific active claim request document
-  await updateDoc(doc(db, COLLECTIONS.RESERVATIONS, reservation.id), {
-    status: RESERVATION_STATUS.COMPLETED,
-    completedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-
-  await updateFoodListingStatus(resolvedListingId, LISTING_STATUS.DELIVERED, {
-    extraFields: {
+    tx.update(listingRef, {
+      status: LISTING_STATUS.DELIVERED,
       activeReservationId: reservation.id,
       completedReservationId: reservation.id,
       deliveredAt: serverTimestamp(),
-    },
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      listingId: resolvedListingId,
+      reservationId: reservation.id,
+      donorId: listingData.donorId || reservation.donorId || null,
+      claimantName:
+        reservation.claimantName || listingData.claimedByName || 'The claimant',
+      title: listingData.title || reservation.listingTitle,
+      reservationStatus: RESERVATION_STATUS.COMPLETED,
+      listingStatus: LISTING_STATUS.DELIVERED,
+    };
   });
 
-  if (listingData.donorId) {
+  if (txResult.donorId) {
     try {
       await createNotification({
-        userId: listingData.donorId,
+        userId: txResult.donorId,
         type: 'reservation',
-        listingId: resolvedListingId,
-        reservationId: reservation.id,
-        title: `Delivery completed — ${listingData.title}`,
-        message: `${reservation.claimantName || listingData.claimedByName || 'The claimant'} marked delivery as Completed. Your listing status is now Delivered.`,
+        eventType: 'receipt_confirmed',
+        eventKey: `receipt_confirmed:${txResult.reservationId}`,
+        link: '/my-listings',
+        listingId: txResult.listingId,
+        reservationId: txResult.reservationId,
+        title: `Pickup completed — ${txResult.title}`,
+        message: `${txResult.claimantName} confirmed receipt of "${txResult.title}". Your listing status is now Delivered.`,
       });
     } catch (err) {
-      console.warn('Unable to notify donor of delivery completion:', err?.message || err);
+      console.warn('Unable to notify donor of receipt confirmation:', err?.message || err);
     }
   }
 
   return {
-    listingId: resolvedListingId,
-    reservationId: reservation.id,
-    reservationStatus: RESERVATION_STATUS.COMPLETED,
-    listingStatus: LISTING_STATUS.DELIVERED,
+    listingId: txResult.listingId,
+    reservationId: txResult.reservationId,
+    reservationStatus: txResult.reservationStatus,
+    listingStatus: txResult.listingStatus,
   };
 }
+
+/**
+ * Expires an overdue pending or accepted reservation via a Firestore transaction,
+ * falling back to the trusted server route if the caller is not a participant.
+ */
+export async function expireReservationIfOverdue({
+  reservationId = null,
+  listingId = null,
+  actorUser = null,
+}) {
+  const resolvedResId = await resolveTargetReservationId(listingId, reservationId);
+  if (!resolvedResId) return { expired: false };
+
+  // Prefer trusted server endpoint when available so expiry works reliably for any authenticated user
+  if (actorUser && typeof actorUser.getIdToken === 'function') {
+    try {
+      const idToken = await actorUser.getIdToken();
+      const res = await fetch('/api/reservations/expire', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          reservationId: resolvedResId,
+          listingId: listingId || null,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.configured) {
+          return data;
+        }
+      }
+    } catch {
+      // Fall back to client-side transaction when participant has permission
+    }
+  }
+
+  const reservationRef = doc(db, COLLECTIONS.RESERVATIONS, resolvedResId);
+
+  const txResult = await runTransaction(db, async (tx) => {
+    const resSnap = await tx.get(reservationRef);
+    if (!resSnap.exists()) return { expired: false };
+
+    const reservation = normalizeReservationDoc(resSnap);
+    if (!isReservationExpired(reservation)) {
+      return { expired: false };
+    }
+    if (
+      !isReservationPending(reservation.status) &&
+      !isReservationAccepted(reservation.status)
+    ) {
+      return { expired: false };
+    }
+
+    const resolvedListingId = listingId || reservation.listingId;
+    const listingRef = doc(db, COLLECTIONS.FOOD_LISTINGS, resolvedListingId);
+    const listingSnap = await tx.get(listingRef);
+    if (!listingSnap.exists()) return { expired: false };
+
+    const listingData = listingSnap.data();
+    if (
+      listingData.activeReservationId &&
+      listingData.activeReservationId !== reservation.id
+    ) {
+      return { expired: false };
+    }
+
+    tx.update(reservationRef, {
+      status: RESERVATION_STATUS.EXPIRED,
+      expiredAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    if (canTransitionListingStatus(listingData.status, LISTING_STATUS.AVAILABLE)) {
+      tx.update(listingRef, {
+        status: LISTING_STATUS.AVAILABLE,
+        activeReservationId: null,
+        activeReservationExpiresAt: null,
+        claimedById: null,
+        claimedByName: null,
+        pickupCode: null,
+        pickupConfirmed: false,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    return {
+      expired: true,
+      reservationId: reservation.id,
+      listingId: resolvedListingId,
+      claimantId: reservation.claimantId,
+      donorId: listingData.donorId,
+      title: listingData.title || reservation.listingTitle,
+    };
+  });
+
+  if (txResult?.expired) {
+    const notifyTargets = [txResult.claimantId, txResult.donorId].filter(Boolean);
+    await Promise.allSettled(
+      notifyTargets.map((uid) =>
+        createNotification({
+          userId: uid,
+          type: 'reservation',
+          eventType: 'reservation_expired',
+          eventKey: `reservation_expired:${txResult.reservationId}`,
+          link: uid === txResult.donorId ? '/my-listings' : '/dashboard',
+          listingId: txResult.listingId,
+          reservationId: txResult.reservationId,
+          title: `Pickup reservation expired — ${txResult.title}`,
+          message:
+            uid === txResult.donorId
+              ? `The pickup window expired for "${txResult.title}". Your listing has been restored to Available.`
+              : `Your pickup reservation for "${txResult.title}" expired and the listing was reopened.`,
+        })
+      )
+    );
+  }
+
+  return txResult;
+}
+
+// Backward-compatible aliases so existing callers continue working seamlessly
+export const confirmPickupByDonor = acceptReservationByDonor;
+export const completeDeliveryByClaimant = confirmReceivedByClaimant;

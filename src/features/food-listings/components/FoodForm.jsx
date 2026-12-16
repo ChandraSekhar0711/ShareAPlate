@@ -30,6 +30,7 @@ export function FoodForm() {
     weightLbs: 3.5,
     bestBefore: defaultBestBefore,
     pickupAddress: '',
+    pickupInstructions: '',
     neighborhood: DEFAULT_LOCATION.name || '',
     contactInfo: '',
     dietaryTags: [],
@@ -201,14 +202,28 @@ export function FoodForm() {
       />
 
       <div className="space-y-1.5">
-        <Label htmlFor="food-address">Pickup Landmark or Instructions *</Label>
+        <Label htmlFor="food-address">Exact Pickup Address *</Label>
         <Input
           id="food-address"
-          placeholder="e.g., Front porch insulated cooler on Oak St, text on arrival"
+          placeholder="e.g., 420 Oak St, Apt 2B (shared only after you accept a pickup request)"
           value={formData.pickupAddress}
           onChange={(e) => updateField('pickupAddress', e.target.value)}
           className="bg-input-background"
           required
+        />
+        <p className="text-xs text-muted-foreground">
+          Only your neighborhood is shown publicly. Exact address &amp; contact unlock only for the claimant you accept.
+        </p>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="food-pickup-instructions">Pickup Instructions (Optional)</Label>
+        <Input
+          id="food-pickup-instructions"
+          placeholder="e.g., Ring buzzer #2, insulated cooler on front porch, text 5 mins before arrival"
+          value={formData.pickupInstructions}
+          onChange={(e) => updateField('pickupInstructions', e.target.value)}
+          className="bg-input-background"
         />
       </div>
 

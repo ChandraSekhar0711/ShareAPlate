@@ -31,10 +31,16 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
           label: 'Reserved',
           className: 'text-amber-600 dark:text-amber-400',
         };
+      case LISTING_STATUS.READY_FOR_PICKUP:
       case LISTING_STATUS.ON_DELIVERY:
         return {
-          label: 'onDelivery',
+          label: 'Ready for Pickup',
           className: 'text-sky-600 dark:text-sky-400',
+        };
+      case LISTING_STATUS.PICKED_UP:
+        return {
+          label: 'Picked Up',
+          className: 'text-indigo-600 dark:text-indigo-400',
         };
       case LISTING_STATUS.DELIVERED:
       case LISTING_STATUS.COMPLETED:

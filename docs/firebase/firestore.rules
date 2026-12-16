@@ -35,25 +35,97 @@ service cloud.firestore {
         && data.servings is number && data.servings > 0
         && data.weightLbs is number && data.weightLbs >= 0
         && data.pickupAddress is string && data.pickupAddress.size() <= 240
+        && (!('pickupInstructions' in data) || (data.pickupInstructions is string && data.pickupInstructions.size() <= 500))
         && data.neighborhood is string && data.neighborhood.size() <= 120
         && data.coordinates is map
         && data.coordinates.lat is number && data.coordinates.lng is number
         && data.geohash is string && data.geohash.size() == 7
         && data.dietaryTags is list && data.dietaryTags.size() <= 12
         && data.imageUrl is string && data.imageUrl.size() <= 2048
-        && data.status in ['available', 'reserved', 'onDelivery', 'delivered', 'completed', 'expired']
+        && data.status in [
+          'available',
+          'reserved',
+          'ready_for_pickup',
+          'picked_up',
+          'delivered',
+          'onDelivery',
+          'completed',
+          'expired'
+        ]
         && data.donorId is string && data.donorId.size() >= 1
         && data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 120;
     }
 
-    function isValidReservation(data) {
+    function isValidNewReservation(data) {
       return data.listingId is string && data.listingId.size() >= 1
         && data.listingTitle is string && data.listingTitle.size() >= 1 && data.listingTitle.size() <= 160
+        && data.donorId is string && data.donorId.size() >= 1 && data.donorId != request.auth.uid
         && data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 120
         && data.claimantId is string && data.claimantId == request.auth.uid
         && data.claimantName is string && data.claimantName.size() >= 1 && data.claimantName.size() <= 120
         && data.pickupCode is string && data.pickupCode.size() >= 3 && data.pickupCode.size() <= 32
-        && data.status in ['reserved', 'onDelivery', 'completed', 'cancelled', 'confirmed', 'picked_up'];
+        && data.status == 'reserved';
+    }
+
+    function reservationOwnershipUnchanged(prev, next) {
+      return next.listingId == prev.listingId
+        && next.donorId == prev.donorId
+        && next.claimantId == prev.claimantId
+        && (!('requestId' in prev) || next.requestId == prev.requestId);
+    }
+
+    function isValidReservationUpdate(prev, next) {
+      let isDonor = prev.donorId == request.auth.uid;
+      let isClaimant = prev.claimantId == request.auth.uid;
+      let notTerminal = !(prev.status in ['completed', 'rejected', 'cancelled', 'expired']);
+
+      return notTerminal
+        && reservationOwnershipUnchanged(prev, next)
+        && (
+          // Donor accepts or rejects a pending request
+          (isDonor && prev.status in ['reserved', 'confirmed'] && next.status in ['accepted', 'rejected'])
+          // Donor verifies pickup code handover
+          || (isDonor && prev.status in ['accepted', 'onDelivery'] && next.status == 'picked_up')
+          // Claimant confirms receipt after handover (or legacy onDelivery)
+          || (isClaimant && prev.status in ['picked_up', 'onDelivery'] && next.status == 'completed')
+          // Donor or claimant cancels or expires an active reservation before handover
+          || ((isDonor || isClaimant) && prev.status in ['reserved', 'confirmed', 'accepted', 'onDelivery'] && next.status in ['cancelled', 'expired'])
+        );
+    }
+
+    function isValidClaimantListingUpdate(prev, next) {
+      let allowedKeys = next.diff(prev).affectedKeys().hasOnly([
+        'status',
+        'activeReservationId',
+        'activeReservationExpiresAt',
+        'claimedById',
+        'claimedByName',
+        'pickupCode',
+        'pickupConfirmed',
+        'completedReservationId',
+        'deliveredAt',
+        'updatedAt'
+      ]);
+
+      return prev.donorId != request.auth.uid
+        && allowedKeys
+        && (
+          // Claiming an available listing atomically
+          (prev.status == 'available'
+            && next.status == 'reserved'
+            && next.claimedById == request.auth.uid
+            && next.activeReservationId is string && next.activeReservationId.size() >= 1)
+          // Cancelling or expiring own active reservation before handover
+          || (prev.claimedById == request.auth.uid
+            && prev.status in ['reserved', 'ready_for_pickup', 'onDelivery']
+            && next.status == 'available'
+            && next.activeReservationId == null
+            && next.claimedById == null)
+          // Confirming receipt of own active picked_up (or legacy onDelivery) reservation
+          || (prev.claimedById == request.auth.uid
+            && prev.status in ['picked_up', 'onDelivery']
+            && next.status == 'delivered')
+        );
     }
 
     function isValidNotification(data) {
@@ -95,43 +167,39 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isSignedIn()
         && request.resource.data.donorId == request.auth.uid
+        && request.resource.data.status == 'available'
         && isValidFoodListing(request.resource.data);
       allow update: if isSignedIn() && (
-        resource.data.donorId == request.auth.uid
+        (resource.data.donorId == request.auth.uid && request.resource.data.donorId == resource.data.donorId)
         || isAdmin()
-        || (
-          resource.data.donorId != request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status',
-            'activeReservationId',
-            'claimedById',
-            'claimedByName',
-            'pickupCode',
-            'deliveredAt'
-          ])
-          && request.resource.data.status in ['available', 'reserved', 'delivered']
-        )
+        || isValidClaimantListingUpdate(resource.data, request.resource.data)
       );
       allow delete: if isSignedIn()
         && (resource.data.donorId == request.auth.uid || isAdmin());
     }
 
     match /reservations/{reservationId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && isValidReservation(request.resource.data);
-      allow update: if isSignedIn()
-        && (
-          resource.data.claimantId == request.auth.uid
-          || resource.data.donorId == request.auth.uid
-          || isAdmin()
-        )
-        && request.resource.data.status in ['reserved', 'onDelivery', 'completed', 'cancelled', 'confirmed', 'picked_up'];
+      // Only the donor, claimant, or admin may read a reservation (protects unlocked pickup address & contact)
+      allow read: if isSignedIn() && (
+        resource.data.claimantId == request.auth.uid
+        || resource.data.donorId == request.auth.uid
+        || isAdmin()
+      );
+      allow create: if isSignedIn() && isValidNewReservation(request.resource.data);
+      allow update: if isSignedIn() && (
+        isValidReservationUpdate(resource.data, request.resource.data)
+        || isAdmin()
+      );
       allow delete: if isAdmin();
     }
 
     match /notifications/{notificationId} {
-      allow read, update: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow create: if isSignedIn() && isValidNotification(request.resource.data);
+      allow get: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow create: if isSignedIn() && isValidNotification(request.resource.data)
+        && request.resource.data.read == false;
       allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
     }
 

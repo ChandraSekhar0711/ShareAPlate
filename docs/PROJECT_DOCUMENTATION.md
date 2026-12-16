@@ -1328,3 +1328,23 @@ ShareAPlate is a Next.js 14 App Router frontend organized by business feature. R
 ## Source review limitations
 
 This documentation was produced from the repository's `main` branch tree and selected source/configuration files. It describes behavior visible in the inspected source. It does not verify deployed Firebase project settings, live Firestore contents, production environment variables, hosting configuration in an external dashboard, OAuth provider console setup, or actual runtime behavior in a browser. Binary image contents and the full generated `package-lock.json` were not semantically reviewed. Where runtime behavior depends on Firebase project configuration or external provider policy, that dependency is called out rather than assumed.
+
+
+---
+
+## Self-Pickup Claiming & Reservation Workflow (Updated)
+
+### Status Progression
+- **Food Listings (`food_listings.status`)**: `available` → `reserved` → `ready_for_pickup` → `picked_up` → `delivered` (legacy `onDelivery` and `completed` records remain supported for backward compatibility).
+- **Reservations (`reservations.status`)**: `reserved` → `accepted` → `picked_up` → `completed`.
+- **Immutable Terminal States**: `completed`, `rejected`, `cancelled`, `expired`. Once a reservation enters a terminal state, neither client logic nor Firestore Security Rules permit further modifications, and reclaiming the listing always creates a brand-new reservation document with a unique `requestId`.
+
+### Atomic Transactions & Trusted Expiry
+- All coupled `food_listings` + `reservations` updates (`claimFoodListing`, `acceptReservationByDonor`, `rejectReservationByDonor`, `verifyPickupHandoverByDonor`, `confirmReceivedByClaimant`, `cancelReservedClaim`, `expireReservationIfOverdue`) execute inside Firestore `runTransaction` calls to prevent concurrent double-claims and stale overwrites.
+- Exact donor `pickupAddress`, `pickupInstructions`, `donorContact`, and `coordinates` are withheld on the reservation until the donor accepts (`status = accepted`).
+- Reservation expiry is configurable via `NEXT_PUBLIC_RESERVATION_EXPIRY_MINUTES` (default `120` minutes, capped at listing `bestBefore`). Overdue reservations can be expired atomically via the authenticated server endpoint `POST /api/reservations/expire` (Firebase Admin SDK) or by participants.
+
+### Manual Firebase Deployment Steps (`shareaplate-bb59a`)
+1. Open **Firebase Console → Firestore Database → Rules** and publish the updated rules from `docs/firebase/firestore.rules`.
+2. Open **Firebase Console → Firestore Database → Indexes** and ensure the composite indexes in `docs/firebase/firestore.indexes.json` are active (notably `reservations`: `donorId ASC, createdAt DESC` and `status ASC, expiresAt ASC`).
+3. Ensure `NEXT_PUBLIC_FIREBASE_VAPID_KEY`, `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, and `FIREBASE_ADMIN_PRIVATE_KEY` (and optionally `NEXT_PUBLIC_RESERVATION_EXPIRY_MINUTES`) are set in environment secrets so background FCM pushes and `/api/reservations/expire` operate with Admin privileges.

@@ -84,6 +84,7 @@ export async function createFoodListing(payload, currentUser) {
     weightLbs,
     bestBefore: payload.bestBefore || new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
     pickupAddress: String(payload.pickupAddress || '').trim(),
+    pickupInstructions: String(payload.pickupInstructions || '').trim(),
     neighborhood: String(payload.neighborhood || '').trim(),
     coordinates: coords,
     geohash: encodeGeohash(coords.lat, coords.lng, 7),
