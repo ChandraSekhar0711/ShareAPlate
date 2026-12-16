@@ -13,31 +13,58 @@ import { auth } from './auth';
 const BUILD_TIME_VAPID_KEY = (process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || '').trim();
 const TOKEN_STORAGE_KEY = 'shareaplate_fcm_token_active';
 
-let cachedRuntimeConfigPromise = null;
+let seededRuntimeConfig = null;
+
+export function seedPushRuntimeConfig({ vapidKey = '', serverConfigured = false } = {}) {
+  const cleaned = String(vapidKey || '').trim();
+  if (cleaned.length > 10) {
+    seededRuntimeConfig = {
+      vapidKey: cleaned,
+      vapidConfigured: true,
+      serverConfigured: Boolean(serverConfigured),
+    };
+  }
+}
 
 export async function getPushRuntimeConfig() {
-  if (!cachedRuntimeConfigPromise) {
-    cachedRuntimeConfigPromise = fetch('/api/push/config', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        const vapidKey = (data?.vapidKey || BUILD_TIME_VAPID_KEY || '').trim();
-        return {
-          vapidKey,
-          vapidConfigured: vapidKey.length > 10,
-          serverConfigured: Boolean(data?.serverConfigured),
-        };
-      })
-      .catch(() => ({
-        vapidKey: BUILD_TIME_VAPID_KEY,
-        vapidConfigured: BUILD_TIME_VAPID_KEY.length > 10,
-        serverConfigured: false,
-      }));
+  if (seededRuntimeConfig?.vapidConfigured) {
+    return seededRuntimeConfig;
   }
-  return cachedRuntimeConfigPromise;
+
+  try {
+    const res = await fetch('/api/push/config', {
+      cache: 'no-store',
+      credentials: 'same-origin',
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const vapidKey = String(data?.vapidKey || BUILD_TIME_VAPID_KEY || '').trim();
+      const config = {
+        vapidKey,
+        vapidConfigured: vapidKey.length > 10,
+        serverConfigured: Boolean(data?.serverConfigured),
+      };
+      if (config.vapidConfigured) {
+        seededRuntimeConfig = config;
+      }
+      return config;
+    }
+  } catch {
+    // Fall back to build-time value without permanently caching failure
+  }
+
+  return {
+    vapidKey: BUILD_TIME_VAPID_KEY,
+    vapidConfigured: BUILD_TIME_VAPID_KEY.length > 10,
+    serverConfigured: false,
+  };
 }
 
 export function hasVapidKeyConfigured() {
-  return Boolean(BUILD_TIME_VAPID_KEY && BUILD_TIME_VAPID_KEY.length > 10);
+  return Boolean(
+    seededRuntimeConfig?.vapidConfigured ||
+      (BUILD_TIME_VAPID_KEY && BUILD_TIME_VAPID_KEY.length > 10)
+  );
 }
 
 export async function isPushMessagingSupported() {
@@ -104,10 +131,13 @@ export async function enablePushNotifications() {
 
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') {
+    const inIframe = typeof window !== 'undefined' && window.self !== window.top;
     throw new Error(
-      permission === 'denied'
-        ? 'Notifications are blocked in your browser settings. Please allow notifications for this site.'
-        : 'Notification permission was dismissed.'
+      inIframe
+        ? 'Browsers block notification prompts inside embedded preview frames. Open the app in a new browser tab to enable push alerts.'
+        : permission === 'denied'
+          ? 'Notifications are blocked in your browser settings. Please allow notifications for this site.'
+          : 'Notification permission was dismissed.'
     );
   }
 

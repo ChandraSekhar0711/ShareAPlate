@@ -1,11 +1,19 @@
 import { Sidebar } from '@/components/layout/Sidebar';
 import { AuthGuard } from '@/features/auth/components/AuthGuard';
 import { PushNotificationBridge } from '@/features/notifications/components/PushNotificationBridge';
+import { getPublicPushConfig } from '@/lib/firebase/admin';
+
+export const dynamic = 'force-dynamic';
 
 export default function DashboardLayout({ children }) {
+  const pushConfig = getPublicPushConfig();
+
   return (
     <AuthGuard>
-      <PushNotificationBridge />
+      <PushNotificationBridge
+        initialVapidKey={pushConfig.vapidKey}
+        initialServerConfigured={pushConfig.serverConfigured}
+      />
       <div className="min-h-screen w-full overflow-x-clip bg-background text-foreground flex flex-col lg:flex-row">
         <Sidebar mode="dashboard" />
         <main className="flex-1 min-w-0 w-full">

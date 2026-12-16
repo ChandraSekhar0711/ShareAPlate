@@ -10,14 +10,27 @@ import {
   enablePushNotifications,
   getPushRuntimeConfig,
   isPushMessagingSupported,
+  seedPushRuntimeConfig,
   sendPushNotification,
 } from '@/lib/firebase/messaging';
 
-export function PushNotificationToggle() {
+export function PushNotificationToggle({
+  initialVapidKey = '',
+  initialServerConfigured = false,
+} = {}) {
   const { user } = useAuth();
+  const hasInitialVapid = Boolean(initialVapidKey && initialVapidKey.trim().length > 10);
+
+  if (hasInitialVapid) {
+    seedPushRuntimeConfig({
+      vapidKey: initialVapidKey,
+      serverConfigured: initialServerConfigured,
+    });
+  }
+
   const [supported, setSupported] = useState(true);
-  const [configLoading, setConfigLoading] = useState(true);
-  const [vapidConfigured, setVapidConfigured] = useState(false);
+  const [configLoading, setConfigLoading] = useState(!hasInitialVapid);
+  const [vapidConfigured, setVapidConfigured] = useState(hasInitialVapid);
   const [permission, setPermission] = useState('default');
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -25,7 +38,22 @@ export function PushNotificationToggle() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([isPushMessagingSupported(), getPushRuntimeConfig()]).then(
+    if (hasInitialVapid) {
+      seedPushRuntimeConfig({
+        vapidKey: initialVapidKey,
+        serverConfigured: initialServerConfigured,
+      });
+    }
+
+    const configPromise = hasInitialVapid
+      ? Promise.resolve({
+          vapidKey: initialVapidKey.trim(),
+          vapidConfigured: true,
+          serverConfigured: Boolean(initialServerConfigured),
+        })
+      : getPushRuntimeConfig();
+
+    Promise.all([isPushMessagingSupported(), configPromise]).then(
       ([ok, runtimeConfig]) => {
         if (!active) return;
         setSupported(ok);
@@ -41,7 +69,7 @@ export function PushNotificationToggle() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [hasInitialVapid, initialVapidKey, initialServerConfigured]);
 
   const handleEnable = async () => {
     setBusy(true);

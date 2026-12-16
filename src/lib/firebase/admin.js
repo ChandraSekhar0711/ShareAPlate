@@ -53,6 +53,20 @@ export function isFirebaseAdminConfigured() {
   return Boolean(resolveServiceAccountCredential());
 }
 
+export function getPublicPushConfig() {
+  const rawVapidKey =
+    process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ||
+    process.env.FIREBASE_VAPID_KEY ||
+    '';
+  const vapidKey = rawVapidKey ? stripWrappingQuotes(rawVapidKey) : '';
+
+  return {
+    vapidKey,
+    vapidConfigured: vapidKey.length > 10,
+    serverConfigured: isFirebaseAdminConfigured(),
+  };
+}
+
 export function getAdminApp() {
   if (getApps().length > 0) {
     return getApp();
