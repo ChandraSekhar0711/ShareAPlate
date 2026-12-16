@@ -43,7 +43,7 @@
     "date-fns": "^3.6.0",
     "embla-carousel-react": "^8.1.5",
     "firebase": "^10.12.2",
-    "firebase-admin": "^14.7.0",
+    "firebase-admin": "^13.10.0",
     "geist": "^1.7.2",
     "input-otp": "^1.2.4",
     "js-cookie": "^3.0.5",

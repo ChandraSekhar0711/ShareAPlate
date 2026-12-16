@@ -7,6 +7,9 @@ import {
   isFirebaseAdminConfigured,
 } from '@/lib/firebase/admin';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 const expirePayloadSchema = z.object({
   reservationId: z.string().trim().min(1).max(128),
   listingId: z.string().trim().max(128).optional().nullable(),
@@ -53,13 +56,22 @@ export async function POST(request) {
     );
   }
 
+  const adminAuth = getAdminAuth();
+  const db = getAdminDb();
+  if (!adminAuth || !db) {
+    return NextResponse.json(
+      { error: 'Reservation service is temporarily unavailable.' },
+      { status: 503 }
+    );
+  }
+
   const idToken = extractBearerToken(request);
   if (!idToken) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   }
 
   try {
-    await getAdminAuth().verifyIdToken(idToken);
+    await adminAuth.verifyIdToken(idToken);
   } catch {
     return NextResponse.json({ error: 'Invalid authentication token.' }, { status: 401 });
   }
@@ -77,10 +89,11 @@ export async function POST(request) {
   }
 
   const { reservationId, listingId } = parsed.data;
-  const db = getAdminDb();
   const reservationRef = db.collection('reservations').doc(reservationId);
 
-  const result = await db.runTransaction(async (tx) => {
+  let result;
+  try {
+    result = await db.runTransaction(async (tx) => {
     const resSnap = await tx.get(reservationRef);
     if (!resSnap.exists) {
       return { expired: false, reason: 'Reservation not found.' };
@@ -142,7 +155,17 @@ export async function POST(request) {
       donorId: listingData.donorId || resData.donorId || null,
       title: listingData.title || resData.listingTitle || 'Food Listing',
     };
-  });
+    });
+  } catch (error) {
+    console.error(
+      '[Reservation Expire] Firestore transaction failed:',
+      error?.code || error?.message || 'Unknown error'
+    );
+    return NextResponse.json(
+      { error: 'Unable to process reservation expiry right now.' },
+      { status: 500 }
+    );
+  }
 
   if (result.expired) {
     const targets = [result.claimantId, result.donorId].filter(Boolean);

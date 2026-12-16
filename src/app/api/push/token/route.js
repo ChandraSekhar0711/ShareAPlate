@@ -8,6 +8,9 @@ import {
   isFirebaseAdminConfigured,
 } from '@/lib/firebase/admin';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 const tokenPayloadSchema = z.object({
   token: z.string().trim().min(20).max(4096),
 });
@@ -29,8 +32,21 @@ function getTokenDocId(uid, fcmToken) {
 export async function POST(request) {
   if (!isFirebaseAdminConfigured()) {
     return NextResponse.json(
-      { ok: false, configured: false, reason: 'Firebase Admin SDK is not configured on the server.' },
+      {
+        ok: false,
+        configured: false,
+        reason: 'Firebase Admin SDK is not configured on the server.',
+      },
       { status: 200 }
+    );
+  }
+
+  const adminAuth = getAdminAuth();
+  const db = getAdminDb();
+  if (!adminAuth || !db) {
+    return NextResponse.json(
+      { error: 'Push notification service is temporarily unavailable.' },
+      { status: 503 }
     );
   }
 
@@ -41,7 +57,7 @@ export async function POST(request) {
 
   let decoded;
   try {
-    decoded = await getAdminAuth().verifyIdToken(idToken);
+    decoded = await adminAuth.verifyIdToken(idToken);
   } catch {
     return NextResponse.json({ error: 'Invalid authentication token.' }, { status: 401 });
   }
@@ -58,24 +74,43 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Invalid FCM registration token.' }, { status: 400 });
   }
 
-  const db = getAdminDb();
   const docId = getTokenDocId(decoded.uid, parsed.data.token);
 
-  await db.collection('fcm_tokens').doc(docId).set(
-    {
-      userId: decoded.uid,
-      token: parsed.data.token,
-      updatedAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true }
-  );
+  try {
+    await db.collection('fcm_tokens').doc(docId).set(
+      {
+        userId: decoded.uid,
+        token: parsed.data.token,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
 
-  return NextResponse.json({ ok: true, configured: true });
+    return NextResponse.json({ ok: true, configured: true });
+  } catch (error) {
+    console.error(
+      '[Push Token POST] Firestore write failed:',
+      error?.code || error?.message || 'Unknown error'
+    );
+    return NextResponse.json(
+      { error: 'Unable to save push notification token right now.' },
+      { status: 500 }
+    );
+  }
 }
 
 export async function DELETE(request) {
   if (!isFirebaseAdminConfigured()) {
     return NextResponse.json({ ok: false, configured: false }, { status: 200 });
+  }
+
+  const adminAuth = getAdminAuth();
+  const db = getAdminDb();
+  if (!adminAuth || !db) {
+    return NextResponse.json(
+      { error: 'Push notification service is temporarily unavailable.' },
+      { status: 503 }
+    );
   }
 
   const idToken = extractBearerToken(request);
@@ -85,7 +120,7 @@ export async function DELETE(request) {
 
   let decoded;
   try {
-    decoded = await getAdminAuth().verifyIdToken(idToken);
+    decoded = await adminAuth.verifyIdToken(idToken);
   } catch {
     return NextResponse.json({ error: 'Invalid authentication token.' }, { status: 401 });
   }
@@ -102,9 +137,19 @@ export async function DELETE(request) {
     return NextResponse.json({ error: 'Invalid FCM registration token.' }, { status: 400 });
   }
 
-  const db = getAdminDb();
   const docId = getTokenDocId(decoded.uid, parsed.data.token);
-  await db.collection('fcm_tokens').doc(docId).delete();
 
-  return NextResponse.json({ ok: true, configured: true });
+  try {
+    await db.collection('fcm_tokens').doc(docId).delete();
+    return NextResponse.json({ ok: true, configured: true });
+  } catch (error) {
+    console.error(
+      '[Push Token DELETE] Firestore delete failed:',
+      error?.code || error?.message || 'Unknown error'
+    );
+    return NextResponse.json(
+      { error: 'Unable to remove push notification token right now.' },
+      { status: 500 }
+    );
+  }
 }

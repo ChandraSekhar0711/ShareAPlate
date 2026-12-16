@@ -246,7 +246,7 @@ export async function getUserClaimedMetrics(userId) {
     const reservationsRef = collection(db, COLLECTIONS.RESERVATIONS);
     const q = query(
       reservationsRef,
-      where('claimantId', '==', userId),
+      where('claimantId', '==', userId),where('status',"==","completed"),
       limit(100)
     );
     const snap = await getDocs(q);

@@ -7,6 +7,9 @@ import {
   isFirebaseAdminConfigured,
 } from '@/lib/firebase/admin';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 const sendPushSchema = z.object({
   targetUserId: z.string().trim().min(1).max(128),
   title: z.string().trim().min(1).max(160),
@@ -14,7 +17,7 @@ const sendPushSchema = z.object({
   link: z
     .string()
     .trim()
-    .regex(/^\/[a-zA-Z0-9/_-]*$/)
+    .regex(/^\/(?!\/)[a-zA-Z0-9/_-]*$/)
     .optional(),
   listingId: z.string().trim().max(128).optional().nullable(),
   reservationId: z.string().trim().max(128).optional().nullable(),
@@ -32,7 +35,13 @@ function extractBearerToken(request) {
   return token || null;
 }
 
-async function verifyParticipantAuthorization(db, callerUid, targetUserId, listingId, reservationId) {
+async function verifyParticipantAuthorization(
+  db,
+  callerUid,
+  targetUserId,
+  listingId,
+  reservationId
+) {
   if (callerUid === targetUserId) {
     return true;
   }
@@ -74,6 +83,16 @@ export async function POST(request) {
     );
   }
 
+  const adminAuth = getAdminAuth();
+  const db = getAdminDb();
+  const messaging = getAdminMessaging();
+  if (!adminAuth || !db || !messaging) {
+    return NextResponse.json(
+      { error: 'Push notification service is temporarily unavailable.' },
+      { status: 503 }
+    );
+  }
+
   const idToken = extractBearerToken(request);
   if (!idToken) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
@@ -81,7 +100,7 @@ export async function POST(request) {
 
   let decoded;
   try {
-    decoded = await getAdminAuth().verifyIdToken(idToken);
+    decoded = await adminAuth.verifyIdToken(idToken);
   } catch {
     return NextResponse.json({ error: 'Invalid authentication token.' }, { status: 401 });
   }
@@ -102,15 +121,26 @@ export async function POST(request) {
   }
 
   const { targetUserId, title, message, link, listingId, reservationId } = parsed.data;
-  const db = getAdminDb();
 
-  const authorized = await verifyParticipantAuthorization(
-    db,
-    decoded.uid,
-    targetUserId,
-    listingId || null,
-    reservationId || null
-  );
+  let authorized = false;
+  try {
+    authorized = await verifyParticipantAuthorization(
+      db,
+      decoded.uid,
+      targetUserId,
+      listingId || null,
+      reservationId || null
+    );
+  } catch (error) {
+    console.error(
+      '[Push Send] Authorization lookup failed:',
+      error?.code || error?.message || 'Unknown error'
+    );
+    return NextResponse.json(
+      { error: 'Unable to verify notification authorization right now.' },
+      { status: 500 }
+    );
+  }
 
   if (!authorized) {
     return NextResponse.json(
@@ -119,11 +149,23 @@ export async function POST(request) {
     );
   }
 
-  const tokenSnap = await db
-    .collection('fcm_tokens')
-    .where('userId', '==', targetUserId)
-    .limit(20)
-    .get();
+  let tokenSnap;
+  try {
+    tokenSnap = await db
+      .collection('fcm_tokens')
+      .where('userId', '==', targetUserId)
+      .limit(20)
+      .get();
+  } catch (error) {
+    console.error(
+      '[Push Send] Token lookup failed:',
+      error?.code || error?.message || 'Unknown error'
+    );
+    return NextResponse.json(
+      { error: 'Unable to look up recipient push tokens right now.' },
+      { status: 500 }
+    );
+  }
 
   if (tokenSnap.empty) {
     return NextResponse.json({
@@ -147,31 +189,42 @@ export async function POST(request) {
   }
 
   const safeLink = link || '/notifications';
-  const messaging = getAdminMessaging();
 
-  const multicastResponse = await messaging.sendEachForMulticast({
-    tokens: tokenDocs.map((entry) => entry.token),
-    notification: {
-      title,
-      body: message,
-    },
-    data: {
-      link: safeLink,
-      ...(listingId ? { listingId } : {}),
-      ...(reservationId ? { reservationId } : {}),
-    },
-    webpush: {
+  let multicastResponse;
+  try {
+    multicastResponse = await messaging.sendEachForMulticast({
+      tokens: tokenDocs.map((entry) => entry.token),
       notification: {
         title,
         body: message,
-        icon: '/icons/plate-mark.svg',
-        badge: '/icons/plate-mark.svg',
       },
-      fcmOptions: {
+      data: {
         link: safeLink,
+        ...(listingId ? { listingId } : {}),
+        ...(reservationId ? { reservationId } : {}),
       },
-    },
-  });
+      webpush: {
+        notification: {
+          title,
+          body: message,
+          icon: '/icons/plate-mark.svg',
+          badge: '/icons/plate-mark.svg',
+        },
+        fcmOptions: {
+          link: safeLink,
+        },
+      },
+    });
+  } catch (error) {
+    console.error(
+      '[Push Send] FCM delivery failed:',
+      error?.code || error?.message || 'Unknown error'
+    );
+    return NextResponse.json(
+      { error: 'Unable to send push notification right now.' },
+      { status: 502 }
+    );
+  }
 
   // Clean up any stale or unregistered device tokens
   const staleDeletes = [];

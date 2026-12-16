@@ -20,10 +20,18 @@ export function getAdminApp() {
     return null;
   }
 
-  return initializeApp({
-    credential: cert(serviceAccount),
-    projectId: serviceAccount.projectId,
-  });
+  try {
+    return initializeApp({
+      credential: cert(serviceAccount),
+      projectId: serviceAccount.projectId,
+    });
+  } catch (error) {
+    console.error(
+      '[Firebase Admin] Failed to initialize app:',
+      error?.code || error?.message || 'Unknown initialization error'
+    );
+    return null;
+  }
 }
 
 export function getAdminAuth() {
