@@ -1,7 +1,7 @@
 import { Sidebar } from '@/components/layout/Sidebar';
 import { AuthGuard } from '@/features/auth/components/AuthGuard';
 import { PushNotificationBridge } from '@/features/notifications/components/PushNotificationBridge';
-import { getPublicPushConfig } from '@/lib/firebase/admin';
+import { getPublicPushConfig } from '@/lib/firebase/pushConfig';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,6 +1,6 @@
 import { NotificationList } from '@/features/notifications/components/NotificationList';
 import { PushNotificationToggle } from '@/features/notifications/components/PushNotificationToggle';
-import { getPublicPushConfig } from '@/lib/firebase/admin';
+import { getPublicPushConfig } from '@/lib/firebase/pushConfig';
 
 export const dynamic = 'force-dynamic';
 

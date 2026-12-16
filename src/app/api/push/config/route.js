@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getPublicPushConfig } from '@/lib/firebase/admin';
+import { getPublicPushConfig } from '@/lib/firebase/pushConfig';
 
 export const dynamic = 'force-dynamic';
 
