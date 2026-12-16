@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 const sendPushSchema = z.object({
   targetUserId: z.string().trim().min(1).max(128),
   title: z.string().trim().min(1).max(160),
-  message: z.string().trim().min(1).max(500),
+  message: z.string().trim().min(1).max(1000),
   link: z
     .string()
     .trim()
@@ -94,6 +94,30 @@ async function verifyParticipantAuthorization(
   }
 
   return false;
+}
+
+function resolveHttpsOrigin(request) {
+  const rawHost =
+    request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
+  const host = rawHost.split(',')[0].trim();
+  const proto = (request.headers.get('x-forwarded-proto') || '').split(',')[0].trim();
+  if (
+    host &&
+    proto === 'https' &&
+    !host.startsWith('localhost') &&
+    !host.startsWith('127.0.0.1')
+  ) {
+    return `https://${host}`;
+  }
+  const appUrl = (
+    process.env.APP_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    ''
+  ).trim();
+  if (appUrl.startsWith('https://')) {
+    return appUrl.replace(/\/+$/, '');
+  }
+  return null;
 }
 
 export async function POST(request) {
@@ -183,36 +207,18 @@ export async function POST(request) {
     );
   }
 
-  // Deduplicate push dispatches when an eventKey is supplied
-  if (eventKey) {
-    const dedupeKey = `${eventKey}:${targetUserId}`;
-    if (!markMemoryDispatched(dedupeKey)) {
-      return NextResponse.json({
-        sent: false,
-        configured: true,
-        deduplicated: true,
-        deliveredCount: 0,
-      });
-    }
+  // Check deduplication state when an eventKey is supplied
+  const notifRef = eventKey
+    ? db
+        .collection('notifications')
+        .doc(buildDeterministicNotificationId(eventKey, targetUserId))
+    : null;
+  const dedupeKey = eventKey ? `${eventKey}:${targetUserId}` : null;
 
-    const notifId = buildDeterministicNotificationId(eventKey, targetUserId);
-    const notifRef = db.collection('notifications').doc(notifId);
-    try {
-      const alreadyDispatched = await db.runTransaction(async (tx) => {
-        const snap = await tx.get(notifRef);
-        if (snap.exists && snap.data()?.pushDispatched) {
-          return true;
-        }
-        if (snap.exists) {
-          tx.update(notifRef, {
-            pushDispatched: true,
-            pushDispatchedAt: FieldValue.serverTimestamp(),
-          });
-        }
-        return false;
-      });
-
-      if (alreadyDispatched) {
+  if (dedupeKey) {
+    if (recentEventDispatches.has(dedupeKey)) {
+      const ts = recentEventDispatches.get(dedupeKey);
+      if (Date.now() - ts <= 10 * 60 * 1000) {
         return NextResponse.json({
           sent: false,
           configured: true,
@@ -220,8 +226,23 @@ export async function POST(request) {
           deliveredCount: 0,
         });
       }
-    } catch {
-      // Proceed with best-effort delivery if notification doc check fails
+      recentEventDispatches.delete(dedupeKey);
+    }
+
+    if (notifRef) {
+      try {
+        const snap = await notifRef.get();
+        if (snap.exists && snap.data()?.pushDispatched) {
+          return NextResponse.json({
+            sent: false,
+            configured: true,
+            deduplicated: true,
+            deliveredCount: 0,
+          });
+        }
+      } catch {
+        // Proceed with best-effort delivery check
+      }
     }
   }
 
@@ -261,19 +282,29 @@ export async function POST(request) {
       sent: false,
       configured: true,
       deliveredCount: 0,
+      reason: 'No valid push device tokens registered.',
     });
   }
 
   const safeLink = link || '/notifications';
   const notificationTag = `shareaplate-${eventKey || reservationId || listingId || 'update'}`;
+  const httpsOrigin = resolveHttpsOrigin(request);
+
+  const webpushConfig = {
+    headers: {
+      Urgency: 'high',
+      TTL: '86400',
+    },
+    ...(httpsOrigin ? { fcmOptions: { link: `${httpsOrigin}${safeLink}` } } : {}),
+  };
 
   let multicastResponse;
   try {
     multicastResponse = await messaging.sendEachForMulticast({
       tokens: tokenDocs.map((entry) => entry.token),
       data: {
-        title: String(title),
-        body: String(message),
+        title: String(title).slice(0, 160),
+        body: String(message).slice(0, 400),
         link: safeLink,
         tag: notificationTag,
         ...(eventType ? { eventType: String(eventType) } : {}),
@@ -281,15 +312,7 @@ export async function POST(request) {
         ...(listingId ? { listingId: String(listingId) } : {}),
         ...(reservationId ? { reservationId: String(reservationId) } : {}),
       },
-      webpush: {
-        headers: {
-          Urgency: 'high',
-          TTL: '86400',
-        },
-        fcmOptions: {
-          link: safeLink,
-        },
-      },
+      webpush: webpushConfig,
     });
   } catch (error) {
     console.error(
@@ -302,15 +325,41 @@ export async function POST(request) {
     );
   }
 
-  // Clean up any stale or unregistered device tokens
+  // Clean up any stale or unregistered device tokens and capture first failure if any
   const staleDeletes = [];
+  let firstError = null;
   multicastResponse.responses.forEach((resp, idx) => {
-    if (!resp.success && STALE_TOKEN_ERRORS.has(resp.error?.code)) {
-      staleDeletes.push(tokenDocs[idx].ref.delete());
+    if (!resp.success) {
+      if (!firstError) {
+        firstError = resp.error || null;
+      }
+      if (STALE_TOKEN_ERRORS.has(resp.error?.code)) {
+        staleDeletes.push(tokenDocs[idx].ref.delete());
+      }
     }
   });
   if (staleDeletes.length > 0) {
     await Promise.allSettled(staleDeletes);
+  }
+
+  if (multicastResponse.successCount > 0) {
+    if (dedupeKey) {
+      markMemoryDispatched(dedupeKey);
+    }
+    if (notifRef) {
+      await notifRef
+        .update({
+          pushDispatched: true,
+          pushDispatchedAt: FieldValue.serverTimestamp(),
+        })
+        .catch(() => {});
+    }
+  } else if (firstError) {
+    console.error(
+      '[Push Send] All target tokens failed:',
+      firstError?.code || 'unknown',
+      firstError?.message || ''
+    );
   }
 
   return NextResponse.json({
@@ -318,5 +367,13 @@ export async function POST(request) {
     configured: true,
     deliveredCount: multicastResponse.successCount,
     failedCount: multicastResponse.failureCount,
+    ...(multicastResponse.successCount === 0 && firstError
+      ? {
+          reason:
+            staleDeletes.length > 0
+              ? 'Registered push token expired and was cleared. Click Enable Push Notifications again to refresh.'
+              : `Push delivery rejected (${firstError.code || 'unknown'}).`,
+        }
+      : {}),
   });
 }

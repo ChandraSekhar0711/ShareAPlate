@@ -127,13 +127,16 @@ export async function createNotification({
           ? '/my-claims'
           : '/notifications';
 
+  const safeTitle = String(title || '').trim().slice(0, 160);
+  const safeMessage = String(message || '').trim().slice(0, 1000);
+
   const payload = {
     userId: targetUserId,
     type,
     ...(eventType ? { eventType: String(eventType) } : {}),
     ...(eventKey ? { eventKey: String(eventKey) } : {}),
-    title: String(title || '').trim(),
-    message: String(message || '').trim(),
+    title: safeTitle,
+    message: safeMessage,
     link: safeLink,
     read: false,
     ...(listingId ? { listingId: String(listingId) } : {}),
@@ -172,18 +175,20 @@ export async function createNotification({
     createdId = docRef.id;
   }
 
-  sendPushNotification({
-    targetUserId: payload.userId,
-    title: payload.title,
-    message: payload.message,
-    link: safeLink,
-    listingId: payload.listingId || null,
-    reservationId: payload.reservationId || null,
-    eventType: payload.eventType || null,
-    eventKey: payload.eventKey || null,
-  }).catch(() => {
+  try {
+    await sendPushNotification({
+      targetUserId: payload.userId,
+      title: payload.title,
+      message: payload.message,
+      link: safeLink,
+      listingId: payload.listingId || null,
+      reservationId: payload.reservationId || null,
+      eventType: payload.eventType || null,
+      eventKey: payload.eventKey || null,
+    });
+  } catch {
     // Non-blocking background push dispatch
-  });
+  }
 
   return {
     id: createdId,

@@ -327,16 +327,19 @@ export async function sendPushNotification({
 
   try {
     const idToken = await currentUser.getIdToken();
+    const safeTitle = String(title).trim().slice(0, 160);
+    const safeMessage = String(message).trim().slice(0, 1000);
     const response = await fetch('/api/push/send', {
       method: 'POST',
+      keepalive: true,
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${idToken}`,
       },
       body: JSON.stringify({
         targetUserId,
-        title,
-        message,
+        title: safeTitle,
+        message: safeMessage,
         link,
         listingId,
         reservationId,

@@ -225,6 +225,29 @@ export async function POST(request) {
             .filter((entry) => typeof entry.token === 'string' && entry.token.length > 0);
 
           if (tokenDocs.length > 0) {
+            const rawHost =
+              request.headers.get('x-forwarded-host') ||
+              request.headers.get('host') ||
+              '';
+            const host = rawHost.split(',')[0].trim();
+            const proto = (request.headers.get('x-forwarded-proto') || '')
+              .split(',')[0]
+              .trim();
+            const envAppUrl = (
+              process.env.APP_URL ||
+              process.env.NEXT_PUBLIC_APP_URL ||
+              ''
+            ).trim();
+            const httpsOrigin =
+              host &&
+              proto === 'https' &&
+              !host.startsWith('localhost') &&
+              !host.startsWith('127.0.0.1')
+                ? `https://${host}`
+                : envAppUrl.startsWith('https://')
+                  ? envAppUrl.replace(/\/+$/, '')
+                  : null;
+
             const resp = await messaging.sendEachForMulticast({
               tokens: tokenDocs.map((e) => e.token),
               data: {
@@ -239,7 +262,9 @@ export async function POST(request) {
               },
               webpush: {
                 headers: { Urgency: 'high', TTL: '86400' },
-                fcmOptions: { link: safeLink },
+                ...(httpsOrigin
+                  ? { fcmOptions: { link: `${httpsOrigin}${safeLink}` } }
+                  : {}),
               },
             });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BellOff,
@@ -45,8 +45,20 @@ export function PushNotificationToggle({
   const [permission, setPermission] = useState('default');
   const [enabled, setEnabled] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+  const [inIframe, setInIframe] = useState(false);
+  const [standaloneUrl, setStandaloneUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
+  const testCleanupRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (testCleanupRef.current) {
+        testCleanupRef.current();
+        testCleanupRef.current = null;
+      }
+    };
+  }, []);
 
   const syncPermissionState = useCallback(
     (isSupportedBrowser, hasVapid, shouldRefresh = true) => {
@@ -75,6 +87,10 @@ export function PushNotificationToggle({
     let active = true;
     let permissionStatus = null;
 
+    if (typeof window !== 'undefined') {
+      setInIframe(window.self !== window.top);
+      setStandaloneUrl(window.location.href);
+    }
     if (typeof navigator !== 'undefined') {
       setIsOnline(navigator.onLine !== false);
     }
@@ -201,7 +217,62 @@ export function PushNotificationToggle({
 
   const handleTestPush = async () => {
     if (!user?.uid) return;
+    if (testCleanupRef.current) {
+      testCleanupRef.current();
+      testCleanupRef.current = null;
+    }
+
     setTesting(true);
+
+    let settled = false;
+    let timeoutId = null;
+    let resolveWait = null;
+
+    let cleanupListeners = () => {};
+
+    const finishWait = (outcome) => {
+      if (settled) return;
+      settled = true;
+      cleanupListeners();
+      if (resolveWait) {
+        resolveWait(outcome);
+      }
+    };
+
+    const onShown = () => finishWait({ status: 'shown' });
+    const onError = (event) =>
+      finishWait({
+        status: 'error',
+        message: event?.detail?.message || 'Chrome failed to display the notification.',
+      });
+
+    cleanupListeners = () => {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('shareaplate:native-notification-shown', onShown);
+        window.removeEventListener('shareaplate:native-notification-error', onError);
+      }
+      if (testCleanupRef.current === cleanupListeners) {
+        testCleanupRef.current = null;
+      }
+    };
+
+    testCleanupRef.current = cleanupListeners;
+
+    const nativeWaitPromise = new Promise((resolve) => {
+      resolveWait = resolve;
+      if (typeof window === 'undefined') {
+        resolve({ status: 'timeout' });
+        return;
+      }
+      window.addEventListener('shareaplate:native-notification-shown', onShown);
+      window.addEventListener('shareaplate:native-notification-error', onError);
+      timeoutId = setTimeout(() => finishWait({ status: 'timeout' }), 4500);
+    });
+
     try {
       const result = await sendPushNotification({
         targetUserId: user.uid,
@@ -211,18 +282,35 @@ export function PushNotificationToggle({
         eventType: 'push_test',
         eventKey: `push_test_${Date.now()}`,
       });
+
       if (result?.sent) {
-        toast.success('Test notification sent! Look for your Chrome/OS alert.');
-      } else if (result?.configured === false) {
-        toast.info(
-          'Add your Firebase Admin server credentials in environment secrets to send background push notifications.'
-        );
+        const delivery = await nativeWaitPromise;
+        if (delivery.status === 'shown') {
+          toast.success(
+            'Chrome triggered the native notification! If you did not see a banner, allow Google Chrome in your OS notification settings and turn off Focus / Do Not Disturb.'
+          );
+        } else if (delivery.status === 'error') {
+          toast.error(delivery.message);
+        } else {
+          refreshExistingPushRegistration({ force: true });
+          toast.info(
+            'Push was sent via FCM, but this tab did not receive it back within 4 seconds. Try reloading this tab once and clicking Send Test again.'
+          );
+        }
       } else {
-        toast.info(
-          result?.reason || 'No registered push device found. Try enabling push notifications again.'
-        );
+        cleanupListeners();
+        if (result?.configured === false) {
+          toast.info(
+            'Add your Firebase Admin server credentials in environment secrets to send background push notifications.'
+          );
+        } else {
+          toast.info(
+            result?.reason || 'No registered push device found. Try enabling push notifications again.'
+          );
+        }
       }
     } finally {
+      cleanupListeners();
       setTesting(false);
     }
   };
@@ -339,6 +427,37 @@ export function PushNotificationToggle({
           )}
         </div>
       </div>
+
+      {supported && inIframe && !enabled && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-muted-foreground">
+          <p className="leading-relaxed">
+            <span className="font-medium text-foreground">Preview frame detected:</span>{' '}
+            Chrome blocks notification permission prompts inside embedded frames. Open ShareAPlate in its own Chrome tab to enable native notifications.
+          </p>
+          {standaloneUrl && (
+            <a
+              href={standaloneUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary hover:underline whitespace-nowrap shrink-0"
+            >
+              Open in New Tab →
+            </a>
+          )}
+        </div>
+      )}
+
+      {supported && enabled && (
+        <div className="rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground leading-relaxed">
+          <span className="font-medium text-foreground">Not seeing Chrome popups?</span>{' '}
+          Make sure <span className="font-medium text-foreground">Google Chrome</span> is allowed in your OS notification settings (macOS{' '}
+          <span className="font-medium text-foreground">System Settings → Notifications → Google Chrome</span>{' '}
+          or Windows <span className="font-medium text-foreground">Settings → System → Notifications → Google Chrome</span>), turn off{' '}
+          <span className="font-medium text-foreground">Focus / Do Not Disturb</span>, and verify this site is listed under{' '}
+          <span className="font-medium text-foreground">Allowed</span> in{' '}
+          <span className="font-mono text-[11px] text-foreground">chrome://settings/content/notifications</span>.
+        </div>
+      )}
 
       {supported && permission === 'denied' && (
         <div className="rounded-lg border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-muted-foreground">

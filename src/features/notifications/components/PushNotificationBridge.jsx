@@ -70,6 +70,9 @@ export function PushNotificationBridge({
       }
     };
 
+    let unsubscribe = () => {};
+    let active = true;
+
     if (
       typeof navigator !== 'undefined' &&
       navigator.permissions?.query
@@ -77,6 +80,7 @@ export function PushNotificationBridge({
       navigator.permissions
         .query({ name: 'notifications' })
         .then((status) => {
+          if (!active) return;
           permissionStatus = status;
           status.onchange = handlePermissionOrFocus;
         })
@@ -84,9 +88,6 @@ export function PushNotificationBridge({
     }
 
     window.addEventListener('focus', handlePermissionOrFocus);
-
-    let unsubscribe = () => {};
-    let active = true;
 
     subscribeForegroundMessages((payload) => {
       if (
@@ -133,7 +134,23 @@ export function PushNotificationBridge({
             },
           })
         )
-        .catch(() => {});
+        .then(() => {
+          window.dispatchEvent(
+            new CustomEvent('shareaplate:native-notification-shown', {
+              detail: { title, tag },
+            })
+          );
+        })
+        .catch((err) => {
+          console.warn('Native notification display failed:', err?.message || err);
+          window.dispatchEvent(
+            new CustomEvent('shareaplate:native-notification-error', {
+              detail: {
+                message: err?.message || 'Chrome blocked or failed to display the notification.',
+              },
+            })
+          );
+        });
     }).then((unsub) => {
       if (active) {
         unsubscribe = unsub;
