@@ -90,7 +90,8 @@ export async function POST(request) {
   } catch (error) {
     console.error(
       '[Push Token POST] Firestore write failed:',
-      error?.code || error?.message || 'Unknown error'
+      error?.code ?? 'unknown',
+      error?.message || ''
     );
     return NextResponse.json(
       { error: 'Unable to save push notification token right now.' },
@@ -145,7 +146,8 @@ export async function DELETE(request) {
   } catch (error) {
     console.error(
       '[Push Token DELETE] Firestore delete failed:',
-      error?.code || error?.message || 'Unknown error'
+      error?.code ?? 'unknown',
+      error?.message || ''
     );
     return NextResponse.json(
       { error: 'Unable to remove push notification token right now.' },

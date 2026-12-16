@@ -1,6 +1,6 @@
 import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, initializeFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import {
   getPublicPushConfig,
@@ -10,9 +10,13 @@ import {
 
 export { getPublicPushConfig, isFirebaseAdminConfigured };
 
+const ADMIN_APP_NAME = 'shareaplate-admin';
+let cachedDb = null;
+
 export function getAdminApp() {
-  if (getApps().length > 0) {
-    return getApp();
+  const existing = getApps().find((a) => a.name === ADMIN_APP_NAME);
+  if (existing) {
+    return existing;
   }
 
   const serviceAccount = resolveServiceAccountCredential();
@@ -21,11 +25,17 @@ export function getAdminApp() {
   }
 
   try {
-    return initializeApp({
-      credential: cert(serviceAccount),
-      projectId: serviceAccount.projectId,
-    });
+    return initializeApp(
+      {
+        credential: cert(serviceAccount),
+        projectId: serviceAccount.projectId,
+      },
+      ADMIN_APP_NAME
+    );
   } catch (error) {
+    if (error?.code === 'app/duplicate-app') {
+      return getApp(ADMIN_APP_NAME);
+    }
     console.error(
       '[Firebase Admin] Failed to initialize app:',
       error?.code || error?.message || 'Unknown initialization error'
@@ -41,7 +51,17 @@ export function getAdminAuth() {
 
 export function getAdminDb() {
   const app = getAdminApp();
-  return app ? getFirestore(app) : null;
+  if (!app) return null;
+  if (cachedDb) return cachedDb;
+
+  try {
+    // Use HTTPS REST transport to avoid gRPC HTTP/2 metadata auth drops (code 16 UNAUTHENTICATED)
+    cachedDb = initializeFirestore(app, { preferRest: true });
+    return cachedDb;
+  } catch {
+    cachedDb = getFirestore(app);
+    return cachedDb;
+  }
 }
 
 export function getAdminMessaging() {

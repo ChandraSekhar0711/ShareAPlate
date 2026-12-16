@@ -9,6 +9,14 @@ function stripWrappingQuotes(value) {
   return trimmed;
 }
 
+function normalizePrivateKey(rawKey) {
+  return stripWrappingQuotes(rawKey)
+    .replace(/\r\n/g, '\n')
+    .replace(/\\\\n/g, '\n')
+    .replace(/\\n/g, '\n')
+    .trim();
+}
+
 export function resolveServiceAccountCredential() {
   const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
   if (rawJson && rawJson.trim()) {
@@ -17,9 +25,9 @@ export function resolveServiceAccountCredential() {
       const parsed = JSON.parse(cleaned);
       if (parsed.project_id && parsed.client_email && parsed.private_key) {
         return {
-          projectId: parsed.project_id,
-          clientEmail: parsed.client_email,
-          privateKey: String(parsed.private_key).replace(/\\n/g, '\n'),
+          projectId: String(parsed.project_id).trim(),
+          clientEmail: String(parsed.client_email).trim(),
+          privateKey: normalizePrivateKey(parsed.private_key),
         };
       }
     } catch {
@@ -35,9 +43,9 @@ export function resolveServiceAccountCredential() {
 
   if (projectId && clientEmail && privateKey) {
     return {
-      projectId: stripWrappingQuotes(projectId),
-      clientEmail: stripWrappingQuotes(clientEmail),
-      privateKey: stripWrappingQuotes(privateKey).replace(/\\n/g, '\n'),
+      projectId: stripWrappingQuotes(projectId).trim(),
+      clientEmail: stripWrappingQuotes(clientEmail).trim(),
+      privateKey: normalizePrivateKey(privateKey),
     };
   }
 

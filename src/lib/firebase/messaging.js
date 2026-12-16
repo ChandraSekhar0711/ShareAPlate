@@ -7,8 +7,10 @@ import {
   isSupported,
   onMessage,
 } from 'firebase/messaging';
+import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { app, firebaseConfig } from './config';
 import { auth } from './auth';
+import { COLLECTIONS, db } from './firestore';
 
 const BUILD_TIME_VAPID_KEY = (process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || '').trim();
 const TOKEN_STORAGE_KEY = 'shareaplate_fcm_token_active';
@@ -144,6 +146,37 @@ export async function registerMessagingServiceWorker() {
   }
 }
 
+async function computeClientTokenDocId(uid, fcmToken) {
+  const input = `${uid}:${fcmToken}`;
+  if (typeof window !== 'undefined' && window.crypto?.subtle) {
+    const encoded = new TextEncoder().encode(input);
+    const digest = await window.crypto.subtle.digest('SHA-256', encoded);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return input.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+}
+
+async function syncTokenViaClientFirestore(currentUser, token, method) {
+  const docId = await computeClientTokenDocId(currentUser.uid, token);
+  const tokenRef = doc(db, COLLECTIONS.FCM_TOKENS, docId);
+  if (method === 'DELETE') {
+    await deleteDoc(tokenRef);
+  } else {
+    await setDoc(
+      tokenRef,
+      {
+        userId: currentUser.uid,
+        token,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  }
+  return { ok: true, configured: true, fallback: true };
+}
+
 export async function syncPushTokenWithServer(token, method = 'POST') {
   const currentUser = auth.currentUser;
   if (!currentUser || !token) return { ok: false, configured: false };
@@ -163,6 +196,13 @@ export async function syncPushTokenWithServer(token, method = 'POST') {
   });
 
   if (!response.ok) {
+    if (response.status >= 500) {
+      try {
+        return await syncTokenViaClientFirestore(currentUser, token, method);
+      } catch {
+        // Fall through to API error if client Firestore write also fails
+      }
+    }
     const errBody = await response.json().catch(() => ({}));
     throw new Error(errBody.error || 'Unable to sync push notification device.');
   }
