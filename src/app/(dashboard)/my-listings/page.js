@@ -5,8 +5,6 @@ import Link from 'next/link';
 import {
   CheckCircle2,
   ClipboardList,
-  ExternalLink,
-  Navigation,
   PlusCircle,
   Truck,
 } from 'lucide-react';
@@ -22,7 +20,6 @@ import {
   LISTING_STATUS,
   RESERVATION_STATUS,
 } from '@/features/food-listings/constants/foodCategories';
-import { buildExternalDirectionsUrl } from '@/features/discovery/utils/externalMapsUrl';
 import { formatPickupWindow } from '@/lib/utils/dateUtils';
 import { Loading } from '@/components/common/Loading';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -41,13 +38,17 @@ export default function MyListingsPage() {
     return listings.filter((item) => item.donorId === currentUserId);
   }, [listings, currentUserId]);
 
-  const findReservationForListing = (listing) => {
+  const findActiveReservationForListing = (listing) => {
+    if (listing.activeReservationId) {
+      return (
+        donorReservations.find((res) => res.id === listing.activeReservationId) || null
+      );
+    }
     return (
       donorReservations.find(
         (res) =>
-          res.id === listing.activeReservationId ||
-          (res.listingId === listing.id &&
-            res.status !== RESERVATION_STATUS.CANCELLED)
+          res.listingId === listing.id &&
+          res.status !== RESERVATION_STATUS.CANCELLED
       ) || null
     );
   };
@@ -55,21 +56,16 @@ export default function MyListingsPage() {
   const handleConfirmPickup = async (item) => {
     setBusyId(item.id);
     try {
-      const matchedRes = findReservationForListing(item);
-      const result = await confirmPickup({
-        reservationId: matchedRes?.id || item.activeReservationId || null,
+      const matchedRes = findActiveReservationForListing(item);
+      await confirmPickup({
+        reservationId: item.activeReservationId || matchedRes?.id || null,
         listingId: item.id,
       });
       setLastConfirmed({
         title: item.title,
-        directionsUrl: buildExternalDirectionsUrl({
-          coordinates: result.coordinates || item.coordinates,
-          pickupAddress: result.pickupAddress || item.pickupAddress,
-          neighborhood: result.neighborhood || item.neighborhood,
-        }),
       });
       toast.success(
-        `Pickup confirmed for "${item.title}"! Status is now onDelivery.`
+        `Pickup confirmed for "${item.title}"! The claimant now has access to Get Directions.`
       );
     } catch (err) {
       toast.error(err?.message || 'Unable to confirm pickup right now.');
@@ -81,9 +77,9 @@ export default function MyListingsPage() {
   const handleDeclineClaim = async (item) => {
     setBusyId(item.id);
     try {
-      const matchedRes = findReservationForListing(item);
+      const matchedRes = findActiveReservationForListing(item);
       await cancelClaim({
-        reservationId: matchedRes?.id || item.activeReservationId || null,
+        reservationId: item.activeReservationId || matchedRes?.id || null,
         listingId: item.id,
       });
       toast.success(`Claim declined. "${item.title}" is Available again.`);
@@ -147,29 +143,17 @@ export default function MyListingsPage() {
               <span>Pickup confirmed — &ldquo;{lastConfirmed.title}&rdquo; is now onDelivery</span>
             </p>
             <p className="text-xs text-muted-foreground">
-              Navigate to the pickup location using Google Maps. Status will automatically change to Delivered once the claimant marks it Completed.
+              The claimant has been notified and can now use Get Directions to navigate to your pickup location. Status will update to Delivered once they mark it Completed.
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button asChild size="sm">
-              <a
-                href={lastConfirmed.directionsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Navigation className="w-3.5 h-3.5 mr-1.5" />
-                Get Directions
-                <ExternalLink className="w-3 h-3 ml-1" />
-              </a>
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setLastConfirmed(null)}
-            >
-              Dismiss
-            </Button>
-          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setLastConfirmed(null)}
+            className="shrink-0 self-start sm:self-auto"
+          >
+            Dismiss
+          </Button>
         </div>
       )}
 
@@ -198,15 +182,10 @@ export default function MyListingsPage() {
             </thead>
             <tbody className="divide-y divide-border">
               {myListings.map((item) => {
-                const matchedRes = findReservationForListing(item);
+                const matchedRes = findActiveReservationForListing(item);
                 const claimantName = item.claimedByName || matchedRes?.claimantName || '';
                 const pickupCode = item.pickupCode || matchedRes?.pickupCode || '';
                 const isBusy = busyId === item.id;
-                const directionsUrl = buildExternalDirectionsUrl({
-                  coordinates: item.coordinates,
-                  pickupAddress: item.pickupAddress,
-                  neighborhood: item.neighborhood,
-                });
 
                 return (
                   <tr key={item.id} className="hover:bg-muted/30 transition-colors">
@@ -271,22 +250,10 @@ export default function MyListingsPage() {
                         )}
 
                         {item.status === LISTING_STATUS.ON_DELIVERY && (
-                          <>
-                            <Button asChild size="sm" variant="secondary">
-                              <a
-                                href={directionsUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                <Navigation className="w-3.5 h-3.5 mr-1.5" />
-                                Get Directions
-                                <ExternalLink className="w-3 h-3 ml-1" />
-                              </a>
-                            </Button>
-                            <span className="text-[11px] text-muted-foreground">
-                              Awaiting claimant completion
-                            </span>
-                          </>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-600 dark:text-sky-400">
+                            <Truck className="w-3.5 h-3.5" />
+                            Awaiting claimant completion
+                          </span>
                         )}
 
                         {(item.status === LISTING_STATUS.DELIVERED ||

@@ -56,13 +56,13 @@ export default function DashboardOverviewPage() {
     );
 
     return donorListings.map((listing) => {
-      const matchedRes =
-        donorReservations.find(
-          (res) =>
-            res.id === listing.activeReservationId ||
-            (res.listingId === listing.id &&
-              res.status !== RESERVATION_STATUS.CANCELLED)
-        ) || null;
+      const matchedRes = listing.activeReservationId
+        ? donorReservations.find((res) => res.id === listing.activeReservationId) || null
+        : donorReservations.find(
+            (res) =>
+              res.listingId === listing.id &&
+              res.status !== RESERVATION_STATUS.CANCELLED
+          ) || null;
       return {
         id: matchedRes?.id || listing.id,
         listingId: listing.id,
@@ -94,7 +94,7 @@ export default function DashboardOverviewPage() {
         listingId: item.listingId,
       });
       toast.success(
-        `Pickup confirmed for "${item.listingTitle}". Status is now onDelivery — use Get Directions to navigate.`
+        `Pickup confirmed for "${item.listingTitle}". Status is now onDelivery — the claimant has been notified and can now use Get Directions.`
       );
     } catch (err) {
       toast.error(err?.message || 'Unable to confirm pickup right now.');
@@ -168,7 +168,7 @@ export default function DashboardOverviewPage() {
               Incoming Pickup Requests (Your Donations)
             </h2>
             <p className="text-xs text-muted-foreground">
-              Accept and confirm pickups to begin delivery and unlock external map directions
+              Accept and confirm pickups to begin delivery and unlock pickup directions for the claimant
             </p>
           </div>
           <Link
@@ -191,11 +191,6 @@ export default function DashboardOverviewPage() {
           <div className="divide-y divide-border rounded-xl border border-border bg-card overflow-hidden">
             {incomingDonorItems.map((item) => {
               const busy = busyId === item.id || busyId === item.listingId;
-              const directionsUrl = buildExternalDirectionsUrl({
-                coordinates: item.coordinates,
-                pickupAddress: item.pickupAddress,
-                neighborhood: item.neighborhood,
-              });
 
               return (
                 <div
@@ -246,17 +241,10 @@ export default function DashboardOverviewPage() {
                     )}
 
                     {item.status === LISTING_STATUS.ON_DELIVERY && (
-                      <Button asChild size="sm" variant="secondary">
-                        <a
-                          href={directionsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <Navigation className="w-3.5 h-3.5 mr-1.5" />
-                          Get Directions
-                          <ExternalLink className="w-3 h-3 ml-1" />
-                        </a>
-                      </Button>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-600 dark:text-sky-400">
+                        <Truck className="w-4 h-4" />
+                        onDelivery · Awaiting claimant completion
+                      </span>
                     )}
 
                     {item.status === LISTING_STATUS.DELIVERED && (
@@ -280,7 +268,7 @@ export default function DashboardOverviewPage() {
               My Claimed Pickups
             </h2>
             <p className="text-xs text-muted-foreground">
-              Track your claimed meals from Reserved to onDelivery, and mark Completed once delivered
+              Track your claimed meals, use Get Directions once the donor confirms pickup, and mark Completed after delivery
             </p>
           </div>
           <Link
@@ -305,14 +293,30 @@ export default function DashboardOverviewPage() {
               const matchedListing = listings.find((item) => item.id === res.listingId);
               const neighborhoodLabel =
                 res.neighborhood || matchedListing?.neighborhood || '';
+              const isActiveRequestForListing =
+                Boolean(matchedListing) &&
+                res.status !== RESERVATION_STATUS.CANCELLED &&
+                matchedListing.activeReservationId === res.id;
+
               const liveStatus =
-                res.status === RESERVATION_STATUS.COMPLETED ||
-                res.status === 'picked_up' ||
-                matchedListing?.status === LISTING_STATUS.DELIVERED
-                  ? RESERVATION_STATUS.COMPLETED
-                  : matchedListing?.status === LISTING_STATUS.ON_DELIVERY
-                    ? RESERVATION_STATUS.ON_DELIVERY
-                    : res.status;
+                res.status === RESERVATION_STATUS.CANCELLED
+                  ? RESERVATION_STATUS.CANCELLED
+                  : res.status === RESERVATION_STATUS.COMPLETED ||
+                      res.status === 'picked_up'
+                    ? RESERVATION_STATUS.COMPLETED
+                    : isActiveRequestForListing &&
+                        matchedListing.status === LISTING_STATUS.DELIVERED
+                      ? RESERVATION_STATUS.COMPLETED
+                      : isActiveRequestForListing &&
+                          matchedListing.status === LISTING_STATUS.ON_DELIVERY
+                        ? RESERVATION_STATUS.ON_DELIVERY
+                        : res.status;
+
+              const directionsUrl = buildExternalDirectionsUrl({
+                coordinates: res.coordinates || matchedListing?.coordinates,
+                pickupAddress: res.pickupAddress || matchedListing?.pickupAddress,
+                neighborhood: neighborhoodLabel,
+              });
 
               const busy = busyId === res.id;
 
@@ -357,14 +361,27 @@ export default function DashboardOverviewPage() {
                     )}
 
                     {liveStatus === RESERVATION_STATUS.ON_DELIVERY && (
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => handleClaimantComplete(res)}
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-                        {busy ? 'Completing...' : 'Mark as Completed'}
-                      </Button>
+                      <>
+                        <Button asChild size="sm" variant="secondary">
+                          <a
+                            href={directionsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Navigation className="w-3.5 h-3.5 mr-1.5" />
+                            Get Directions
+                            <ExternalLink className="w-3 h-3 ml-1" />
+                          </a>
+                        </Button>
+                        <Button
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => handleClaimantComplete(res)}
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+                          {busy ? 'Completing...' : 'Mark as Completed'}
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>

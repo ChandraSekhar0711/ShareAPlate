@@ -28,16 +28,24 @@ export function ClaimFoodButton({
     currentUserId && listing?.donorId && currentUserId === listing.donorId
   );
 
-  const userReservation =
-    reservations.find(
-      (res) =>
-        res.listingId === listing.id &&
-        res.status !== RESERVATION_STATUS.CANCELLED &&
-        (!currentUserId || res.claimantId === currentUserId)
-    ) || null;
+  // Match strictly the currently active reservation for this listing when activeReservationId exists
+  const userReservation = listing?.activeReservationId
+    ? reservations.find(
+        (res) =>
+          res.id === listing.activeReservationId &&
+          res.status !== RESERVATION_STATUS.CANCELLED &&
+          (!currentUserId || res.claimantId === currentUserId)
+      ) || null
+    : reservations.find(
+        (res) =>
+          res.listingId === listing.id &&
+          res.status !== RESERVATION_STATUS.CANCELLED &&
+          (!currentUserId || res.claimantId === currentUserId)
+      ) || null;
 
-  const isClaimant = Boolean(
+  const isActiveClaimant = Boolean(
     currentUserId &&
+      listing?.status !== LISTING_STATUS.AVAILABLE &&
       (listing?.claimedById === currentUserId ||
         userReservation?.claimantId === currentUserId)
   );
@@ -71,7 +79,7 @@ export function ClaimFoodButton({
     setBusy(true);
     try {
       await completeDelivery({
-        reservationId: userReservation?.id || listing.activeReservationId || null,
+        reservationId: listing.activeReservationId || userReservation?.id || null,
         listingId: listing.id,
       });
       toast.success(`Delivery marked Completed for "${listing.title}".`);
@@ -84,40 +92,35 @@ export function ClaimFoodButton({
   };
 
   if (status === LISTING_STATUS.ON_DELIVERY) {
-    if (isClaimant) {
-      return (
-        <Button
-          size={size}
-          onClick={handleCompleteDelivery}
-          disabled={busy}
-          className={`whitespace-nowrap ${className}`}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-          {busy ? 'Completing...' : 'Mark Completed'}
-        </Button>
-      );
-    }
-
-    if (isOwnListing) {
+    if (isActiveClaimant && !isOwnListing) {
       const mapsUrl = buildExternalDirectionsUrl({
-        coordinates: listing.coordinates,
-        pickupAddress: listing.pickupAddress,
-        neighborhood: listing.neighborhood,
+        coordinates: listing.coordinates || userReservation?.coordinates,
+        pickupAddress: listing.pickupAddress || userReservation?.pickupAddress,
+        neighborhood: listing.neighborhood || userReservation?.neighborhood,
       });
+
       return (
-        <Button
-          asChild
-          size={size}
-          variant="secondary"
-          className={`whitespace-nowrap ${className}`}
+        <div
+          className={`inline-flex flex-wrap items-center gap-2 ${className}`}
           onClick={(e) => e.stopPropagation()}
         >
-          <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
-            <Navigation className="w-3.5 h-3.5 mr-1.5" />
-            Get Directions
-            <ExternalLink className="w-3 h-3 ml-1" />
-          </a>
-        </Button>
+          <Button asChild size={size} variant="secondary" className="whitespace-nowrap">
+            <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
+              <Navigation className="w-3.5 h-3.5 mr-1.5" />
+              Get Directions
+              <ExternalLink className="w-3 h-3 ml-1" />
+            </a>
+          </Button>
+          <Button
+            size={size}
+            onClick={handleCompleteDelivery}
+            disabled={busy}
+            className="whitespace-nowrap"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+            {busy ? 'Completing...' : 'Mark Completed'}
+          </Button>
+        </div>
       );
     }
 
@@ -143,7 +146,7 @@ export function ClaimFoodButton({
         className={`whitespace-nowrap ${className}`}
       >
         <Check className="w-3.5 h-3.5 mr-1.5" />
-        {isClaimant ? 'Completed' : 'Delivered'}
+        {isActiveClaimant ? 'Completed' : 'Delivered'}
       </Button>
     );
   }
