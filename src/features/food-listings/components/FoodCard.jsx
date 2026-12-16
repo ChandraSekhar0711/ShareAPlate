@@ -1,6 +1,6 @@
 'use client';
 
-import { MapPin, Clock, CheckCircle2 } from 'lucide-react';
+import { MapPin, Clock, CheckCircle2, Utensils } from 'lucide-react';
 import { ImageWithFallback } from '@/assets/ImageWithFallback';
 import { formatPickupWindow } from '@/lib/utils/dateUtils';
 import { getCategoryLabel, LISTING_STATUS } from '../constants/foodCategories';
@@ -8,7 +8,6 @@ import { ClaimFoodButton } from '@/features/reservations/components/ClaimFoodBut
 import { useAuth } from '@/features/auth/hooks/useAuth';
 
 export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId }) {
-  const isAvailable = listing.status === LISTING_STATUS.AVAILABLE;
   const { user, profile } = useAuth();
   const currentUserId = user?.uid || profile?.uid;
   const effectiveDonorId = donorId ?? listing?.donorId;
@@ -24,34 +23,40 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
       case LISTING_STATUS.AVAILABLE:
         return {
           label: 'Available',
-          className: 'text-emerald-600 dark:text-emerald-400',
+          className:
+            'bg-emerald-50/95 text-emerald-800 border-emerald-200/80 dark:bg-emerald-950/90 dark:text-emerald-200 dark:border-emerald-700/50',
         };
       case LISTING_STATUS.RESERVED:
         return {
           label: 'Reserved',
-          className: 'text-amber-600 dark:text-amber-400',
+          className:
+            'bg-amber-50/95 text-amber-800 border-amber-200/80 dark:bg-amber-950/90 dark:text-amber-200 dark:border-amber-700/50',
         };
       case LISTING_STATUS.READY_FOR_PICKUP:
       case LISTING_STATUS.ON_DELIVERY:
         return {
           label: 'Ready for Pickup',
-          className: 'text-sky-600 dark:text-sky-400',
+          className:
+            'bg-sky-50/95 text-sky-800 border-sky-200/80 dark:bg-sky-950/90 dark:text-sky-200 dark:border-sky-700/50',
         };
       case LISTING_STATUS.PICKED_UP:
         return {
           label: 'Picked Up',
-          className: 'text-indigo-600 dark:text-indigo-400',
+          className:
+            'bg-indigo-50/95 text-indigo-800 border-indigo-200/80 dark:bg-indigo-950/90 dark:text-indigo-200 dark:border-indigo-700/50',
         };
       case LISTING_STATUS.DELIVERED:
       case LISTING_STATUS.COMPLETED:
         return {
           label: isClaimant ? 'Completed' : 'Delivered',
-          className: 'text-emerald-600 dark:text-emerald-400',
+          className:
+            'bg-emerald-50/95 text-emerald-800 border-emerald-200/80 dark:bg-emerald-950/90 dark:text-emerald-200 dark:border-emerald-700/50',
         };
       default:
         return {
           label: listing.status || 'Available',
-          className: 'text-muted-foreground',
+          className:
+            'bg-background/90 text-muted-foreground border-border',
         };
     }
   })();
@@ -59,7 +64,7 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
   return (
     <article
       onClick={() => onSelect && onSelect(listing)}
-      className="group rounded-xl border border-border bg-card overflow-hidden flex flex-col justify-between transition-colors hover:border-foreground/25 cursor-pointer"
+      className="group rounded-xl border border-border bg-card shadow-xs overflow-hidden flex flex-col justify-between transition-all duration-200 hover:border-foreground/20 hover:shadow-sm cursor-pointer"
     >
       <div>
         <div className="relative h-48 bg-muted overflow-hidden border-b border-border">
@@ -67,21 +72,33 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
             src={listing.imageUrl || '/images/food-homemade-pasta.jpg'}
             alt={listing.title}
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
+          <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2 pointer-events-none">
+            <span
+              className={`inline-flex items-center px-2.5 py-0.5 rounded-md border text-[11px] font-medium backdrop-blur-xs ${statusMeta.className}`}
+            >
+              {statusMeta.label}
+            </span>
+            {distanceLabel && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border/80 bg-background/90 text-foreground text-[11px] font-medium tabular-nums backdrop-blur-xs">
+                <MapPin className="w-3 h-3 text-primary shrink-0" />
+                {distanceLabel}
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="p-5 space-y-3">
+        <div className="p-5 space-y-2.5">
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>
-              {getCategoryLabel(listing.category)} · {listing.servings} servings
-            </span>
-            <span className={`font-medium ${statusMeta.className}`}>
-              {statusMeta.label}
+            <span className="truncate">{getCategoryLabel(listing.category)}</span>
+            <span className="inline-flex items-center gap-1 shrink-0 tabular-nums font-medium text-foreground/80">
+              <Utensils className="w-3 h-3 text-muted-foreground" />
+              {listing.servings} {Number(listing.servings) === 1 ? 'serving' : 'servings'}
             </span>
           </div>
 
-          <h3 className="text-base font-semibold text-foreground leading-snug group-hover:text-primary transition-colors">
+          <h3 className="text-base font-semibold text-foreground leading-snug group-hover:text-primary transition-colors line-clamp-1">
             {listing.title}
           </h3>
 
@@ -90,31 +107,30 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
           </p>
 
           {listing.dietaryTags?.length > 0 && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground truncate pt-0.5">
               {listing.dietaryTags.join(' · ')}
             </p>
           )}
         </div>
       </div>
 
-      <div className="px-5 pb-5 pt-3 border-t border-border space-y-3">
+      <div className="px-5 pb-5 pt-3.5 border-t border-border/80 space-y-3 bg-muted/20">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              {listing.neighborhood}
-              {distanceLabel ? ` (${distanceLabel})` : ''}
-            </span>
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            <MapPin className="w-3.5 h-3.5 shrink-0 text-primary/80" />
+            <span className="truncate">{listing.neighborhood}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 tabular-nums">
-            <Clock className="w-3.5 h-3.5 shrink-0" />
+          <span className="inline-flex items-center gap-1.5 tabular-nums shrink-0">
+            <Clock className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
             <span>By {formatPickupWindow(listing.bestBefore)}</span>
           </span>
         </div>
 
         <div className="flex items-center justify-between gap-3 pt-1">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
-            <span className="truncate font-medium text-foreground">{listing.donorName}</span>
+            <span className="truncate font-medium text-foreground">
+              {listing.donorName}
+            </span>
             {listing.donorVerified && (
               <CheckCircle2
                 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
@@ -122,8 +138,12 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
               />
             )}
           </div>
-          
-          <ClaimFoodButton listing={listing} onClaimed={onClaimed} buttonDisabled={isDonor} />
+
+          <ClaimFoodButton
+            listing={listing}
+            onClaimed={onClaimed}
+            buttonDisabled={isDonor}
+          />
         </div>
       </div>
     </article>

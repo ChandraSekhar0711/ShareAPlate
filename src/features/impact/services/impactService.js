@@ -27,12 +27,20 @@ export function buildImpactMetrics(listings = []) {
   const uniqueDonors = new Set(
     safeListings.map((item) => item.donorId).filter(Boolean)
   );
+  const uniqueContributors = new Set();
+  safeListings.forEach((item) => {
+    if (item.donorId) uniqueContributors.add(item.donorId);
+    if (item.claimedById) uniqueContributors.add(item.claimedById);
+  });
   const uniqueNeighborhoods = new Set(
     safeListings
       .map((item) => String(item.neighborhood || '').trim().toLowerCase())
       .filter(Boolean)
   );
 
+  const availableCount = safeListings.filter(
+    (item) => item.status === LISTING_STATUS.AVAILABLE
+  ).length;
   const completedCount = safeListings.filter(
     (item) =>
       item.status === LISTING_STATUS.DELIVERED ||
@@ -48,6 +56,16 @@ export function buildImpactMetrics(listings = []) {
       item.status === LISTING_STATUS.RESERVED
   ).length;
 
+  const nowMs = Date.now();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const last30Cutoff = nowMs - 30 * DAY_MS;
+  const prev30Cutoff = nowMs - 60 * DAY_MS;
+
+  let mealsLast30Days = 0;
+  let mealsPrev30Days = 0;
+  let weightLast30Days = 0;
+  let weightPrev30Days = 0;
+
   const buckets = buildLastSixMonthBuckets();
   const bucketLookup = {};
   buckets.forEach((b) => {
@@ -57,17 +75,37 @@ export function buildImpactMetrics(listings = []) {
   safeListings.forEach((item) => {
     const createdDate = item.createdAt ? new Date(item.createdAt) : null;
     if (!createdDate || Number.isNaN(createdDate.getTime())) return;
+
+    const servings = Number(item.servings) || 0;
+    const weight = Number(item.weightLbs) || 0;
+    const createdMs = createdDate.getTime();
+
+    if (createdMs >= last30Cutoff) {
+      mealsLast30Days += servings;
+      weightLast30Days += weight;
+    } else if (createdMs >= prev30Cutoff && createdMs < last30Cutoff) {
+      mealsPrev30Days += servings;
+      weightPrev30Days += weight;
+    }
+
     const key = `${createdDate.getFullYear()}-${String(
       createdDate.getMonth() + 1
     ).padStart(2, '0')}`;
     const bucket = bucketLookup[key];
     if (!bucket) return;
-    const servings = Number(item.servings) || 0;
-    const weight = Number(item.weightLbs) || 0;
     bucket.meals += servings;
     bucket.weightLbs = Math.round((bucket.weightLbs + weight) * 10) / 10;
     bucket.co2Kg = Math.round(bucket.weightLbs * 1.24);
   });
+
+  const mealsDeltaPercent =
+    mealsPrev30Days > 0
+      ? Math.round(((mealsLast30Days - mealsPrev30Days) / mealsPrev30Days) * 1000) / 10
+      : null;
+  const weightDeltaPercent =
+    weightPrev30Days > 0
+      ? Math.round(((weightLast30Days - weightPrev30Days) / weightPrev30Days) * 1000) / 10
+      : null;
 
   const categoryCounts = {};
   safeListings.forEach((item) => {
@@ -99,11 +137,19 @@ export function buildImpactMetrics(listings = []) {
       mealsShared: totalServings,
       foodRescuedLbs: roundedWeight,
       co2AvoidedKg,
-      activeNeighbors: uniqueDonors.size,
+      activeNeighbors: uniqueContributors.size || uniqueDonors.size,
+      activeDonors: uniqueDonors.size,
       activeNeighborhoods: uniqueNeighborhoods.size,
+      availableListings: availableCount,
       completedListings: completedCount,
       totalListings,
       handoffRate,
+      mealsLast30Days,
+      mealsPrev30Days,
+      mealsDeltaPercent,
+      weightLast30Days: Math.round(weightLast30Days),
+      weightPrev30Days: Math.round(weightPrev30Days),
+      weightDeltaPercent,
     },
     monthlyHistory: buckets.map(({ month, meals, weightLbs, co2Kg }) => ({
       month,
