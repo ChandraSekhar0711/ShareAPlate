@@ -10,11 +10,34 @@ import {
 import { app, firebaseConfig } from './config';
 import { auth } from './auth';
 
-const VAPID_KEY = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || '';
+const BUILD_TIME_VAPID_KEY = (process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || '').trim();
 const TOKEN_STORAGE_KEY = 'shareaplate_fcm_token_active';
 
+let cachedRuntimeConfigPromise = null;
+
+export async function getPushRuntimeConfig() {
+  if (!cachedRuntimeConfigPromise) {
+    cachedRuntimeConfigPromise = fetch('/api/push/config', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const vapidKey = (data?.vapidKey || BUILD_TIME_VAPID_KEY || '').trim();
+        return {
+          vapidKey,
+          vapidConfigured: vapidKey.length > 10,
+          serverConfigured: Boolean(data?.serverConfigured),
+        };
+      })
+      .catch(() => ({
+        vapidKey: BUILD_TIME_VAPID_KEY,
+        vapidConfigured: BUILD_TIME_VAPID_KEY.length > 10,
+        serverConfigured: false,
+      }));
+  }
+  return cachedRuntimeConfigPromise;
+}
+
 export function hasVapidKeyConfigured() {
-  return Boolean(VAPID_KEY && VAPID_KEY.trim().length > 10);
+  return Boolean(BUILD_TIME_VAPID_KEY && BUILD_TIME_VAPID_KEY.length > 10);
 }
 
 export async function isPushMessagingSupported() {
@@ -72,7 +95,8 @@ export async function enablePushNotifications() {
     throw new Error('Push notifications are not supported in this browser.');
   }
 
-  if (!hasVapidKeyConfigured()) {
+  const runtimeConfig = await getPushRuntimeConfig();
+  if (!runtimeConfig.vapidConfigured) {
     throw new Error(
       'Web Push VAPID key (NEXT_PUBLIC_FIREBASE_VAPID_KEY) is not configured yet.'
     );
@@ -90,7 +114,7 @@ export async function enablePushNotifications() {
   const registration = await registerMessagingServiceWorker();
   const messaging = getMessaging(app);
   const fcmToken = await getToken(messaging, {
-    vapidKey: VAPID_KEY.trim(),
+    vapidKey: runtimeConfig.vapidKey,
     serviceWorkerRegistration: registration,
   });
 
@@ -111,18 +135,21 @@ export async function enablePushNotifications() {
 
 export async function refreshExistingPushRegistration() {
   if (typeof window === 'undefined') return null;
-  if (Notification.permission !== 'granted' || !hasVapidKeyConfigured()) {
+  if (Notification.permission !== 'granted') {
     return null;
   }
 
-  const supported = await isPushMessagingSupported();
-  if (!supported || !auth.currentUser) return null;
+  const [supported, runtimeConfig] = await Promise.all([
+    isPushMessagingSupported(),
+    getPushRuntimeConfig(),
+  ]);
+  if (!supported || !runtimeConfig.vapidConfigured || !auth.currentUser) return null;
 
   try {
     const registration = await registerMessagingServiceWorker();
     const messaging = getMessaging(app);
     const fcmToken = await getToken(messaging, {
-      vapidKey: VAPID_KEY.trim(),
+      vapidKey: runtimeConfig.vapidKey,
       serviceWorkerRegistration: registration,
     });
 

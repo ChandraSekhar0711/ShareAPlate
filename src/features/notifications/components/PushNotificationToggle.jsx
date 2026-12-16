@@ -8,7 +8,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import {
   disablePushNotifications,
   enablePushNotifications,
-  hasVapidKeyConfigured,
+  getPushRuntimeConfig,
   isPushMessagingSupported,
   sendPushNotification,
 } from '@/lib/firebase/messaging';
@@ -16,27 +16,32 @@ import {
 export function PushNotificationToggle() {
   const { user } = useAuth();
   const [supported, setSupported] = useState(true);
+  const [configLoading, setConfigLoading] = useState(true);
+  const [vapidConfigured, setVapidConfigured] = useState(false);
   const [permission, setPermission] = useState('default');
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
 
-  const vapidConfigured = hasVapidKeyConfigured();
-
   useEffect(() => {
     let active = true;
-    isPushMessagingSupported().then((ok) => {
-      if (!active) return;
-      setSupported(ok);
-      if (ok && typeof Notification !== 'undefined') {
-        setPermission(Notification.permission);
-        setEnabled(Notification.permission === 'granted' && vapidConfigured);
+    Promise.all([isPushMessagingSupported(), getPushRuntimeConfig()]).then(
+      ([ok, runtimeConfig]) => {
+        if (!active) return;
+        setSupported(ok);
+        const hasVapid = Boolean(runtimeConfig?.vapidConfigured);
+        setVapidConfigured(hasVapid);
+        if (ok && typeof Notification !== 'undefined') {
+          setPermission(Notification.permission);
+          setEnabled(Notification.permission === 'granted' && hasVapid);
+        }
+        setConfigLoading(false);
       }
-    });
+    );
     return () => {
       active = false;
     };
-  }, [vapidConfigured]);
+  }, []);
 
   const handleEnable = async () => {
     setBusy(true);
@@ -115,13 +120,15 @@ export function PushNotificationToggle() {
             Background Push Notifications (FCM)
           </h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            {!vapidConfigured
-              ? 'Add NEXT_PUBLIC_FIREBASE_VAPID_KEY and Firebase Admin credentials in your environment secrets to activate background push alerts.'
-              : permission === 'denied'
-                ? 'Notifications are blocked by your browser. Re-enable them in your site permissions to receive claim and delivery alerts.'
-                : enabled
-                  ? 'Active on this device. You will receive claim, pickup confirmation, and delivery alerts even when ShareAPlate is closed.'
-                  : 'Get instant alerts on this device when someone claims your listing, confirms pickup, or completes delivery.'}
+            {configLoading
+              ? 'Checking push notification settings...'
+              : !vapidConfigured
+                ? 'Add NEXT_PUBLIC_FIREBASE_VAPID_KEY and Firebase Admin credentials in your environment secrets to activate background push alerts.'
+                : permission === 'denied'
+                  ? 'Notifications are blocked by your browser. Re-enable them in your site permissions to receive claim and delivery alerts.'
+                  : enabled
+                    ? 'Active on this device. You will receive claim, pickup confirmation, and delivery alerts even when ShareAPlate is closed.'
+                    : 'Get instant alerts on this device when someone claims your listing, confirms pickup, or completes delivery.'}
           </p>
         </div>
       </div>
@@ -154,7 +161,7 @@ export function PushNotificationToggle() {
             type="button"
             size="sm"
             onClick={handleEnable}
-            disabled={busy || !vapidConfigured || permission === 'denied'}
+            disabled={busy || configLoading || !vapidConfigured || permission === 'denied'}
           >
             <BellRing className="w-3.5 h-3.5 mr-1.5" />
             {busy ? 'Enabling...' : 'Enable Push Alerts'}
