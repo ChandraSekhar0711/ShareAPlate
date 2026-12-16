@@ -1,190 +1,474 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Crosshair, Minus, Plus } from 'lucide-react';
-import { FoodMapMarker } from './FoodMapMarker';
-import { formatDistance } from '../utils/distanceCalculator';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Crosshair,
+  Globe,
+  Map as MapIcon,
+  Minus,
+  Plus,
+  ExternalLink,
+} from 'lucide-react';
+import 'leaflet/dist/leaflet.css';
+import { formatDistanceKm } from '../utils/distanceCalculator';
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildMarkerIcon(L, listing, isSelected) {
+  const servings = Number(listing?.servings) || 1;
+  const bg = isSelected ? '#b45309' : '#2e7d52';
+  const ring = isSelected ? '0 0 0 5px rgba(180, 83, 9, 0.28)' : '0 2px 6px rgba(15, 23, 42, 0.28)';
+  const scale = isSelected ? 'transform: scale(1.14);' : '';
+
+  return L.divIcon({
+    className: 'shareaplate-map-pin',
+    html: `
+      <div style="
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        min-width:30px;
+        height:30px;
+        padding:0 7px;
+        border-radius:9999px;
+        background:${bg};
+        color:#ffffff;
+        border:2px solid #ffffff;
+        box-shadow:${ring};
+        font-family:var(--font-ibm-plex-mono), ui-monospace, monospace;
+        font-size:11px;
+        font-weight:700;
+        line-height:1;
+        transition:transform 150ms ease, background 150ms ease;
+        ${scale}
+      ">${servings}</div>
+    `,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+  });
+}
+
+function buildUserLocationIcon(L) {
+  return L.divIcon({
+    className: 'shareaplate-user-pin',
+    html: `
+      <div style="
+        width:22px;
+        height:22px;
+        border-radius:9999px;
+        background:rgba(16, 185, 129, 0.22);
+        display:flex;
+        align-items:center;
+        justify-content:center;
+      ">
+        <div style="
+          width:12px;
+          height:12px;
+          border-radius:9999px;
+          background:#059669;
+          border:2.5px solid #ffffff;
+          box-shadow:0 1px 4px rgba(0,0,0,0.3);
+        "></div>
+      </div>
+    `,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+  });
+}
 
 export function FoodMap({
   center,
   listings = [],
-  radiusMiles = 3,
+  radiusKm = 7,
   selectedListing,
   onSelectListing,
+  onOpenDetails,
+  onSelectCenter,
+  className = '',
 }) {
-  const [zoom, setZoom] = useState(1);
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const leafletRef = useRef(null);
+  const layersRef = useRef({
+    standard: null,
+    satellite: null,
+    satelliteLabels: null,
+    circle: null,
+    userMarker: null,
+    markers: new Map(),
+  });
+  const onSelectRef = useRef(onSelectListing);
+  onSelectRef.current = onSelectListing;
+  const onSelectCenterRef = useRef(onSelectCenter);
+  onSelectCenterRef.current = onSelectCenter;
+
+  const [mapView, setMapView] = useState('standard');
+  const [mapReady, setMapReady] = useState(false);
+
+  const hasCenter =
+    center &&
+    typeof center.lat === 'number' &&
+    typeof center.lng === 'number' &&
+    !Number.isNaN(center.lat) &&
+    !Number.isNaN(center.lng);
 
   const resolvedCenter = useMemo(() => {
-    if (
-      center &&
-      typeof center.lat === 'number' &&
-      typeof center.lng === 'number'
-    ) {
-      return center;
-    }
-
-    const withCoords = listings.filter(
+    if (hasCenter) return center;
+    const firstValid = listings.find(
       (item) =>
         typeof item?.coordinates?.lat === 'number' &&
         typeof item?.coordinates?.lng === 'number'
     );
-    if (withCoords.length > 0) {
-      const avgLat =
-        withCoords.reduce((sum, item) => sum + item.coordinates.lat, 0) /
-        withCoords.length;
-      const avgLng =
-        withCoords.reduce((sum, item) => sum + item.coordinates.lng, 0) /
-        withCoords.length;
-      return { name: 'All Neighborhoods', lat: avgLat, lng: avgLng };
+    if (firstValid) {
+      return {
+        name: firstValid.neighborhood || 'Neighborhood Area',
+        lat: firstValid.coordinates.lat,
+        lng: firstValid.coordinates.lng,
+      };
+    }
+    return { name: 'Click map or search area', lat: 37.7749, lng: -122.4194 };
+  }, [hasCenter, center, listings]);
+
+  // Initialize Leaflet map client-side once
+  useEffect(() => {
+    let cancelled = false;
+    let resizeObserver = null;
+
+    async function initMap() {
+      if (!containerRef.current || mapRef.current) return;
+      const L = (await import('leaflet')).default;
+      if (cancelled || !containerRef.current) return;
+
+      leafletRef.current = L;
+
+      const map = L.map(containerRef.current, {
+        center: [resolvedCenter.lat, resolvedCenter.lng],
+        zoom: 12,
+        zoomControl: false,
+        attributionControl: true,
+      });
+
+      const standardLayer = L.tileLayer(
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {
+          attribution: '&copy; OpenStreetMap',
+          maxZoom: 19,
+        }
+      );
+
+      const satelliteLayer = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{x}/{y}',
+        {
+          attribution: 'Imagery &copy; Esri',
+          maxZoom: 19,
+        }
+      );
+
+      const satelliteLabelsLayer = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{x}/{y}',
+        {
+          maxZoom: 19,
+          opacity: 0.9,
+        }
+      );
+
+      standardLayer.addTo(map);
+
+      map.on('click', (e) => {
+        if (!onSelectCenterRef.current) return;
+        const target = e.originalEvent?.target;
+        if (target?.closest?.('.shareaplate-map-pin')) return;
+        const lat = Number(e.latlng.lat.toFixed(5));
+        const lng = Number(e.latlng.lng.toFixed(5));
+        onSelectCenterRef.current({
+          name: `Pinned Area (${lat.toFixed(3)}, ${lng.toFixed(3)})`,
+          lat,
+          lng,
+          source: 'map',
+        });
+      });
+
+      layersRef.current.standard = standardLayer;
+      layersRef.current.satellite = satelliteLayer;
+      layersRef.current.satelliteLabels = satelliteLabelsLayer;
+      mapRef.current = map;
+      setMapReady(true);
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          map.invalidateSize({ animate: false });
+        });
+        resizeObserver.observe(containerRef.current);
+      }
     }
 
-    return { name: 'Current Area', lat: 0, lng: 0 };
-  }, [center, listings]);
+    const layers = layersRef.current;
 
-  const positionedListings = useMemo(() => {
-    const maxLatDelta = listings.reduce((max, item) => {
-      const coords = item.coordinates || resolvedCenter;
-      return Math.max(max, Math.abs(coords.lat - resolvedCenter.lat));
-    }, 0);
-    const maxLngDelta = listings.reduce((max, item) => {
-      const coords = item.coordinates || resolvedCenter;
-      return Math.max(max, Math.abs(coords.lng - resolvedCenter.lng));
-    }, 0);
+    initMap();
 
-    // Fit projection cleanly around visible listings so pins never clump in the dead center
-    const baseLatSpan = Math.max(maxLatDelta * 1.45, 0.011);
-    const baseLngSpan = Math.max(maxLngDelta * 1.45, 0.014);
-    const latSpan = baseLatSpan / zoom;
-    const lngSpan = baseLngSpan / zoom;
+    return () => {
+      cancelled = true;
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
+      layers.markers.clear();
+      setMapReady(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    const placed = [];
-    return listings.map((item) => {
-      const coords = item.coordinates || resolvedCenter;
-      let x = ((coords.lng - resolvedCenter.lng) / lngSpan) * 34 + 50;
-      let y = (-(coords.lat - resolvedCenter.lat) / latSpan) * 32 + 50;
+  // Switch between Standard and Satellite tile layers
+  useEffect(() => {
+    const map = mapRef.current;
+    const { standard, satellite, satelliteLabels } = layersRef.current;
+    if (!mapReady || !map || !standard || !satellite) return;
 
-      // Gently nudge pins that land directly on the center dot or on top of another pin
-      if (Math.hypot(x - 50, y - 50) < 9) {
-        x += x >= 50 ? 9 : -9;
-        y += y >= 50 ? 8 : -8;
+    if (mapView === 'satellite') {
+      if (map.hasLayer(standard)) map.removeLayer(standard);
+      if (!map.hasLayer(satellite)) satellite.addTo(map);
+      if (satelliteLabels && !map.hasLayer(satelliteLabels)) {
+        satelliteLabels.addTo(map);
+      }
+    } else {
+      if (map.hasLayer(satellite)) map.removeLayer(satellite);
+      if (satelliteLabels && map.hasLayer(satelliteLabels)) {
+        map.removeLayer(satelliteLabels);
+      }
+      if (!map.hasLayer(standard)) standard.addTo(map);
+    }
+  }, [mapView, mapReady]);
+
+  // Update center marker and 7 km radius circle when center changes
+  useEffect(() => {
+    const map = mapRef.current;
+    const L = leafletRef.current;
+    if (!mapReady || !map || !L) return;
+
+    if (layersRef.current.circle) {
+      map.removeLayer(layersRef.current.circle);
+      layersRef.current.circle = null;
+    }
+    if (layersRef.current.userMarker) {
+      map.removeLayer(layersRef.current.userMarker);
+      layersRef.current.userMarker = null;
+    }
+
+    if (hasCenter) {
+      const circle = L.circle([center.lat, center.lng], {
+        radius: radiusKm * 1000,
+        color: '#2e7d52',
+        fillColor: '#2e7d52',
+        fillOpacity: 0.07,
+        weight: 1.75,
+        dashArray: '6 6',
+      }).addTo(map);
+
+      const userMarker = L.marker([center.lat, center.lng], {
+        icon: buildUserLocationIcon(L),
+        interactive: true,
+        zIndexOffset: 500,
+      })
+        .bindTooltip(escapeHtml(center.name || 'Your location'), {
+          direction: 'top',
+          offset: [0, -10],
+        })
+        .addTo(map);
+
+      layersRef.current.circle = circle;
+      layersRef.current.userMarker = userMarker;
+
+      map.fitBounds(circle.getBounds(), { padding: [24, 24], maxZoom: 13 });
+    } else {
+      map.setView([resolvedCenter.lat, resolvedCenter.lng], 12);
+    }
+  }, [mapReady, hasCenter, center?.lat, center?.lng, center?.name, radiusKm, resolvedCenter.lat, resolvedCenter.lng]);
+
+  // Sync food listing markers
+  useEffect(() => {
+    const map = mapRef.current;
+    const L = leafletRef.current;
+    if (!mapReady || !map || !L) return;
+
+    const existing = layersRef.current.markers;
+    existing.forEach((marker) => map.removeLayer(marker));
+    existing.clear();
+
+    listings.forEach((item) => {
+      const coords = item?.coordinates;
+      if (
+        !coords ||
+        typeof coords.lat !== 'number' ||
+        typeof coords.lng !== 'number'
+      ) {
+        return;
       }
 
-      for (const prev of placed) {
-        const dist = Math.hypot(x - prev.x, y - prev.y);
-        if (dist < 11) {
-          const angle = Math.atan2(y - prev.y || 1, x - prev.x || 1);
-          x += Math.cos(angle) * (11 - dist);
-          y += Math.sin(angle) * (11 - dist);
-        }
-      }
+      const isSelected = selectedListing?.id === item.id;
+      const marker = L.marker([coords.lat, coords.lng], {
+        icon: buildMarkerIcon(L, item, isSelected),
+        zIndexOffset: isSelected ? 900 : 100,
+      });
 
-      const clamped = {
-        x: Math.min(86, Math.max(14, x)),
-        y: Math.min(78, Math.max(20, y)),
-      };
-      placed.push(clamped);
+      const distText =
+        typeof item.distanceKm === 'number'
+          ? ` · ${formatDistanceKm(item.distanceKm)}`
+          : '';
+      marker.bindTooltip(
+        `<strong>${escapeHtml(item.title)}</strong>${escapeHtml(distText)}`,
+        { direction: 'top', offset: [0, -14] }
+      );
 
-      return { item, pos: clamped };
+      marker.on('click', () => {
+        onSelectRef.current?.(item);
+      });
+
+      marker.addTo(map);
+      existing.set(item.id, marker);
     });
-  }, [listings, resolvedCenter, zoom]);
+  }, [mapReady, listings, selectedListing?.id]);
+
+  // Focus map smoothly when selectedListing changes (from card click or marker click)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || !selectedListing?.coordinates) return;
+    const { lat, lng } = selectedListing.coordinates;
+    if (typeof lat !== 'number' || typeof lng !== 'number') return;
+
+    map.flyTo([lat, lng], Math.max(map.getZoom(), 14), {
+      duration: 0.45,
+    });
+  }, [mapReady, selectedListing?.id, selectedListing?.coordinates]);
+
+  const handleRecenter = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (layersRef.current.circle) {
+      map.fitBounds(layersRef.current.circle.getBounds(), {
+        padding: [24, 24],
+        maxZoom: 13,
+      });
+    } else {
+      map.setView([resolvedCenter.lat, resolvedCenter.lng], 12);
+    }
+  };
 
   return (
-    <div className="relative w-full h-[340px] sm:h-[420px] rounded-xl border border-border bg-card overflow-hidden select-none">
-      {/* Subtle neighborhood street grid */}
-      <svg
-        className="absolute inset-0 w-full h-full text-border/70"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-      >
-        <defs>
-          <pattern id="neighborhood-grid" width="48" height="48" patternUnits="userSpaceOnUse">
-            <path d="M 48 0 L 0 0 0 48" fill="none" stroke="currentColor" strokeWidth="1" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#neighborhood-grid)" />
-        <line x1="0" y1="50%" x2="100%" y2="50%" stroke="currentColor" strokeWidth="1.25" strokeDasharray="6 6" />
-        <line x1="50%" y1="0" x2="50%" y2="100%" stroke="currentColor" strokeWidth="1.25" strokeDasharray="6 6" />
-        <circle
-          cx="50%"
-          cy="50%"
-          r={`${Math.min(44, 30 * zoom)}%`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.25"
-          strokeDasharray="4 4"
-        />
-      </svg>
+    <div
+      className={`relative w-full h-[360px] sm:h-[440px] min-h-[360px] rounded-xl border border-border bg-card overflow-hidden select-none ${className}`}
+    >
+      <div ref={containerRef} className="w-full h-full z-0" style={{ width: '100%', height: '100%' }} />
 
-      {/* Top-left active zone label (kept clear of pins) */}
-      <div className="absolute top-3 left-3 z-30 rounded-lg border border-border bg-background/95 backdrop-blur-xs px-2.5 py-1.5 text-xs flex items-center gap-2 max-w-[calc(100%-4.5rem)]">
-        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
-        <span className="font-medium text-foreground truncate">{resolvedCenter.name}</span>
-      </div>
-
-      {/* Clean center user location dot */}
-      <div
-        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none flex items-center justify-center"
-        title={`Center: ${resolvedCenter.name}`}
-      >
-        <span className="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center">
-          <span className="w-3 h-3 rounded-full bg-emerald-500 border-2 border-background shadow-xs" />
+      {/* Top-left location + radius indicator */}
+      <div className="absolute top-3 left-3 z-[1000] rounded-lg border border-border bg-background/95 backdrop-blur-xs px-2.5 py-1.5 text-xs flex items-center gap-2 max-w-[calc(100%-12rem)] shadow-xs pointer-events-none">
+        <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0" aria-hidden="true" />
+        <span className="font-medium text-foreground truncate">
+          {resolvedCenter.name || 'Current Location'}
         </span>
       </div>
 
-      {/* Food listing pins */}
-      {positionedListings.map(({ item, pos }) => (
-        <FoodMapMarker
-          key={item.id}
-          listing={item}
-          xPercent={pos.x}
-          yPercent={pos.y}
-          selected={selectedListing?.id === item.id}
-          onSelect={onSelectListing}
-        />
-      ))}
+      {/* Top-right view toggle & zoom controls */}
+      <div className="absolute top-3 right-3 z-[1000] flex items-start gap-2">
+        <div
+          className="inline-flex items-center rounded-lg border border-border bg-background/95 backdrop-blur-xs p-0.5 shadow-xs"
+          role="group"
+          aria-label="Map view mode"
+        >
+          <button
+            type="button"
+            onClick={() => setMapView('standard')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              mapView === 'standard'
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <MapIcon className="w-3.5 h-3.5" />
+            <span>Standard</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMapView('satellite')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              mapView === 'satellite'
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>Satellite</span>
+          </button>
+        </div>
 
-      {/* Map controls */}
-      <div className="absolute top-3 right-3 z-30 flex flex-col rounded-lg border border-border bg-background overflow-hidden shadow-xs">
-        <button
-          type="button"
-          onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.2).toFixed(1))))}
-          className="w-9 h-9 flex items-center justify-center text-foreground hover:bg-muted border-b border-border"
-          aria-label="Zoom in"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.2).toFixed(1))))}
-          className="w-9 h-9 flex items-center justify-center text-foreground hover:bg-muted border-b border-border"
-          aria-label="Zoom out"
-        >
-          <Minus className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setZoom(1)}
-          className="w-9 h-9 flex items-center justify-center text-foreground hover:bg-muted"
-          aria-label="Reset map zoom"
-        >
-          <Crosshair className="w-4 h-4" />
-        </button>
+        <div className="flex flex-col rounded-lg border border-border bg-background/95 backdrop-blur-xs overflow-hidden shadow-xs">
+          <button
+            type="button"
+            onClick={() => mapRef.current?.zoomIn()}
+            className="w-8 h-8 flex items-center justify-center text-foreground hover:bg-muted border-b border-border"
+            aria-label="Zoom in"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => mapRef.current?.zoomOut()}
+            className="w-8 h-8 flex items-center justify-center text-foreground hover:bg-muted border-b border-border"
+            aria-label="Zoom out"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleRecenter}
+            className="w-8 h-8 flex items-center justify-center text-foreground hover:bg-muted"
+            aria-label="Recenter map to 7 km radius"
+            title="Recenter to 7 km radius"
+          >
+            <Crosshair className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
-      {/* Map legend */}
-      <div className="absolute bottom-3 left-3 right-3 z-30 rounded-lg border border-border bg-background/95 backdrop-blur-xs px-3 py-2 text-xs text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <span className="font-mono tabular-nums text-foreground">
-          Radius {radiusMiles} mi
-        </span>
-        <span aria-hidden="true">·</span>
-        <span className="tabular-nums">{listings.length} pins visible</span>
-        {selectedListing && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span className="text-foreground font-medium truncate max-w-full">
-              {selectedListing.title} ({formatDistance(selectedListing.distanceMiles)})
-            </span>
-          </>
+      {/* Bottom status bar / selected item summary */}
+      <div className="absolute bottom-3 left-3 right-3 z-[1000] rounded-lg border border-border bg-background/95 backdrop-blur-xs px-3 py-2 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2 shadow-xs">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+          <span className="font-mono tabular-nums text-foreground font-medium">
+            {radiusKm} km radius
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">
+            {listings.length} {listings.length === 1 ? 'listing' : 'listings'}
+          </span>
+          {selectedListing && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="text-foreground font-medium truncate max-w-[200px] sm:max-w-xs">
+                {selectedListing.title} (
+                {formatDistanceKm(selectedListing.distanceKm)})
+              </span>
+            </>
+          )}
+        </div>
+
+        {selectedListing && onOpenDetails && (
+          <button
+            type="button"
+            onClick={() => onOpenDetails(selectedListing)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline shrink-0"
+          >
+            <span>View Details</span>
+            <ExternalLink className="w-3 h-3" />
+          </button>
         )}
       </div>
     </div>

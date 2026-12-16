@@ -4,6 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import {
   getAdminAuth,
   getAdminDb,
+  getAdminMessaging,
   isFirebaseAdminConfigured,
 } from '@/lib/firebase/admin';
 
@@ -28,6 +29,12 @@ const REOPENABLE_LISTING_STATUSES = new Set([
   'onDelivery',
 ]);
 
+const STALE_TOKEN_ERRORS = new Set([
+  'messaging/registration-token-not-registered',
+  'messaging/invalid-registration-token',
+  'messaging/mismatched-sender-id',
+]);
+
 function extractBearerToken(request) {
   const header = request.headers.get('authorization') || '';
   if (!header.toLowerCase().startsWith('bearer ')) return null;
@@ -45,8 +52,9 @@ function toTimestampMs(value) {
 }
 
 /**
- * Trusted server-side endpoint to atomically expire an overdue reservation
- * and restore its listing to `available` using Firebase Admin transactions.
+ * Trusted server-side endpoint to atomically expire an overdue reservation,
+ * restore its listing to `available`, create in-app notifications, and dispatch
+ * background FCM pushes to both participants.
  */
 export async function POST(request) {
   if (!isFirebaseAdminConfigured()) {
@@ -58,6 +66,7 @@ export async function POST(request) {
 
   const adminAuth = getAdminAuth();
   const db = getAdminDb();
+  const messaging = getAdminMessaging();
   if (!adminAuth || !db) {
     return NextResponse.json(
       { error: 'Reservation service is temporarily unavailable.' },
@@ -94,67 +103,67 @@ export async function POST(request) {
   let result;
   try {
     result = await db.runTransaction(async (tx) => {
-    const resSnap = await tx.get(reservationRef);
-    if (!resSnap.exists) {
-      return { expired: false, reason: 'Reservation not found.' };
-    }
+      const resSnap = await tx.get(reservationRef);
+      if (!resSnap.exists) {
+        return { expired: false, reason: 'Reservation not found.' };
+      }
 
-    const resData = resSnap.data() || {};
-    if (!EXPIRABLE_RESERVATION_STATUSES.has(resData.status)) {
-      return { expired: false, reason: 'Reservation is not in an expirable status.' };
-    }
+      const resData = resSnap.data() || {};
+      if (!EXPIRABLE_RESERVATION_STATUSES.has(resData.status)) {
+        return { expired: false, reason: 'Reservation is not in an expirable status.' };
+      }
 
-    const expiresAtMs = toTimestampMs(resData.expiresAt);
-    if (!expiresAtMs || expiresAtMs > Date.now()) {
-      return { expired: false, reason: 'Reservation has not expired yet.' };
-    }
+      const expiresAtMs = toTimestampMs(resData.expiresAt);
+      if (!expiresAtMs || expiresAtMs > Date.now()) {
+        return { expired: false, reason: 'Reservation has not expired yet.' };
+      }
 
-    const resolvedListingId = listingId || resData.listingId;
-    if (!resolvedListingId) {
-      return { expired: false, reason: 'Listing ID missing.' };
-    }
+      const resolvedListingId = listingId || resData.listingId;
+      if (!resolvedListingId) {
+        return { expired: false, reason: 'Listing ID missing.' };
+      }
 
-    const listingRef = db.collection('food_listings').doc(resolvedListingId);
-    const listingSnap = await tx.get(listingRef);
-    if (!listingSnap.exists) {
-      return { expired: false, reason: 'Listing not found.' };
-    }
+      const listingRef = db.collection('food_listings').doc(resolvedListingId);
+      const listingSnap = await tx.get(listingRef);
+      if (!listingSnap.exists) {
+        return { expired: false, reason: 'Listing not found.' };
+      }
 
-    const listingData = listingSnap.data() || {};
-    if (
-      listingData.activeReservationId &&
-      listingData.activeReservationId !== reservationId
-    ) {
-      return { expired: false, reason: 'Reservation is no longer active.' };
-    }
+      const listingData = listingSnap.data() || {};
+      if (
+        listingData.activeReservationId &&
+        listingData.activeReservationId !== reservationId
+      ) {
+        return { expired: false, reason: 'Reservation is no longer active.' };
+      }
 
-    tx.update(reservationRef, {
-      status: 'expired',
-      expiredAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-
-    if (REOPENABLE_LISTING_STATUSES.has(listingData.status)) {
-      tx.update(listingRef, {
-        status: 'available',
-        activeReservationId: null,
-        activeReservationExpiresAt: null,
-        claimedById: null,
-        claimedByName: null,
-        pickupCode: null,
-        pickupConfirmed: false,
+      tx.update(reservationRef, {
+        status: 'expired',
+        expiredAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
-    }
 
-    return {
-      expired: true,
-      reservationId,
-      listingId: resolvedListingId,
-      claimantId: resData.claimantId || null,
-      donorId: listingData.donorId || resData.donorId || null,
-      title: listingData.title || resData.listingTitle || 'Food Listing',
-    };
+      if (REOPENABLE_LISTING_STATUSES.has(listingData.status)) {
+        tx.update(listingRef, {
+          status: 'available',
+          activeReservationId: null,
+          activeReservationExpiresAt: null,
+          claimedById: null,
+          claimedByName: null,
+          pickupCode: null,
+          pickupConfirmed: false,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+
+      return {
+        expired: true,
+        reservationId,
+        listingId: resolvedListingId,
+        claimantId: resData.claimantId || null,
+        donorId: listingData.donorId || resData.donorId || null,
+        title: listingData.title || resData.listingTitle || 'Food Listing',
+      };
     });
   } catch (error) {
     console.error(
@@ -169,32 +178,82 @@ export async function POST(request) {
 
   if (result.expired) {
     const targets = [result.claimantId, result.donorId].filter(Boolean);
+    const eventKey = `reservation_expired:${reservationId}`;
+
     await Promise.allSettled(
       targets.map(async (uid) => {
+        const isDonorTarget = uid === result.donorId;
+        const safeLink = isDonorTarget ? '/my-listings' : '/my-claims';
+        const notifTitle = `Pickup reservation expired — ${result.title}`;
+        const notifMessage = isDonorTarget
+          ? `The pickup window expired for "${result.title}". Your listing has been restored to Available.`
+          : `Your pickup reservation for "${result.title}" expired and the listing was reopened.`;
+
         const docId = `evt_reservation_expired_${reservationId}_${uid}`
           .replace(/[^a-zA-Z0-9_-]/g, '_')
           .slice(0, 120);
         const notifRef = db.collection('notifications').doc(docId);
-        await db.runTransaction(async (tx) => {
+
+        const shouldDispatchPush = await db.runTransaction(async (tx) => {
           const existing = await tx.get(notifRef);
-          if (existing.exists) return;
+          if (existing.exists) return false;
           tx.set(notifRef, {
             userId: uid,
             type: 'reservation',
             eventType: 'reservation_expired',
-            eventKey: `reservation_expired:${reservationId}`,
-            link: uid === result.donorId ? '/my-listings' : '/dashboard',
+            eventKey,
+            link: safeLink,
             listingId: result.listingId,
             reservationId,
-            title: `Pickup reservation expired — ${result.title}`,
-            message:
-              uid === result.donorId
-                ? `The pickup window expired for "${result.title}". Your listing has been restored to Available.`
-                : `Your pickup reservation for "${result.title}" expired and the listing was reopened.`,
+            title: notifTitle,
+            message: notifMessage,
             read: false,
+            pushDispatched: Boolean(messaging),
             createdAt: FieldValue.serverTimestamp(),
           });
+          return true;
         });
+
+        if (shouldDispatchPush && messaging) {
+          const tokenSnap = await db
+            .collection('fcm_tokens')
+            .where('userId', '==', uid)
+            .limit(20)
+            .get();
+          const tokenDocs = tokenSnap.docs
+            .map((d) => ({ ref: d.ref, token: d.data()?.token }))
+            .filter((entry) => typeof entry.token === 'string' && entry.token.length > 0);
+
+          if (tokenDocs.length > 0) {
+            const resp = await messaging.sendEachForMulticast({
+              tokens: tokenDocs.map((e) => e.token),
+              data: {
+                title: notifTitle,
+                body: notifMessage,
+                link: safeLink,
+                tag: `shareaplate-${eventKey}`,
+                eventType: 'reservation_expired',
+                eventKey,
+                listingId: String(result.listingId),
+                reservationId: String(reservationId),
+              },
+              webpush: {
+                headers: { Urgency: 'high', TTL: '86400' },
+                fcmOptions: { link: safeLink },
+              },
+            });
+
+            const staleDeletes = [];
+            resp.responses.forEach((r, idx) => {
+              if (!r.success && STALE_TOKEN_ERRORS.has(r.error?.code)) {
+                staleDeletes.push(tokenDocs[idx].ref.delete());
+              }
+            });
+            if (staleDeletes.length > 0) {
+              await Promise.allSettled(staleDeletes);
+            }
+          }
+        }
       })
     );
   }

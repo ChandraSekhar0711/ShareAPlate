@@ -252,6 +252,9 @@ export async function claimFoodListing(listing, user, claimantProfile = null) {
       requestId: uniqueRequestId,
       listingId: String(listing.id),
       listingTitle,
+      listingImageUrl: String(
+        liveListing.imageUrl || listing.imageUrl || '/images/food-homemade-pasta.jpg'
+      ),
       listingServings: Number(liveListing.servings || listing.servings || 1),
       listingCategory: String(liveListing.category || listing.category || 'prepared-meals'),
       listingBestBefore: liveListing.bestBefore || listing.bestBefore || null,
@@ -311,7 +314,7 @@ export async function claimFoodListing(listing, user, claimantProfile = null) {
         link: '/my-listings',
         listingId: String(listing.id),
         reservationId: uniqueRequestId,
-        title: `New pickup request for ${txResult.listingTitle}`,
+        title: `New Food Request — ${txResult.listingTitle}`,
         message: `${claimantName} requested self-pickup for "${txResult.listingTitle}" (Code ${pickupCode}). Review and accept or reject in My Listings.`,
       });
     } catch (err) {
@@ -464,11 +467,11 @@ export async function acceptReservationByDonor({
         type: 'reservation',
         eventType: 'reservation_accepted',
         eventKey: `reservation_accepted:${txResult.reservationId}`,
-        link: '/dashboard',
+        link: '/my-claims',
         listingId: txResult.listingId,
         reservationId: txResult.reservationId,
-        title: `Pickup request accepted — ${txResult.title}`,
-        message: `${txResult.donorName} accepted your pickup request! Show code ${txResult.pickupCode} at handover.${instructionSnippet} Open My Claimed Pickups for Get Directions.`,
+        title: `Request Accepted & Ready for Pickup — ${txResult.title}`,
+        message: `${txResult.donorName} accepted your pickup request! Show code ${txResult.pickupCode} at handover.${instructionSnippet} Open My Claims for Get Directions.`,
       });
     } catch (err) {
       console.warn('Unable to send acceptance notification:', err?.message || err);
@@ -583,7 +586,7 @@ export async function rejectReservationByDonor({
         type: 'reservation',
         eventType: 'reservation_rejected',
         eventKey: `reservation_rejected:${txResult.reservationId}`,
-        link: '/dashboard',
+        link: '/my-claims',
         listingId: txResult.listingId,
         reservationId: txResult.reservationId,
         title: `Pickup request declined — ${txResult.title}`,
@@ -718,11 +721,11 @@ export async function verifyPickupHandoverByDonor({
         type: 'reservation',
         eventType: 'pickup_verified',
         eventKey: `pickup_verified:${txResult.reservationId}`,
-        link: '/dashboard',
+        link: '/my-claims',
         listingId: txResult.listingId,
         reservationId: txResult.reservationId,
-        title: `Pickup verified — ${txResult.title}`,
-        message: `${txResult.donorName} verified your pickup code for "${txResult.title}". Tap "Confirm Received" in My Claimed Pickups to complete the handoff.`,
+        title: `Pickup Verified — ${txResult.title}`,
+        message: `${txResult.donorName} verified your pickup code for "${txResult.title}". Tap "Confirm Received" in My Claims to complete the handoff.`,
       });
     } catch (err) {
       console.warn('Unable to send pickup verification notification:', err?.message || err);
@@ -836,7 +839,7 @@ export async function cancelReservedClaim({ reservationId = null, listingId = nu
         type: 'reservation',
         eventType: 'reservation_cancelled',
         eventKey: `reservation_cancelled:${txResult.reservationId}`,
-        link: txResult.isDonor ? '/dashboard' : '/my-listings',
+        link: txResult.isDonor ? '/my-claims' : '/my-listings',
         listingId: txResult.listingId,
         reservationId: txResult.reservationId,
         title: txResult.isDonor
@@ -965,7 +968,7 @@ export async function confirmReceivedByClaimant({
         link: '/my-listings',
         listingId: txResult.listingId,
         reservationId: txResult.reservationId,
-        title: `Pickup completed — ${txResult.title}`,
+        title: `Pickup Completed — ${txResult.title}`,
         message: `${txResult.claimantName} confirmed receipt of "${txResult.title}". Your listing status is now Delivered.`,
       });
     } catch (err) {
@@ -1087,7 +1090,7 @@ export async function expireReservationIfOverdue({
           type: 'reservation',
           eventType: 'reservation_expired',
           eventKey: `reservation_expired:${txResult.reservationId}`,
-          link: uid === txResult.donorId ? '/my-listings' : '/dashboard',
+          link: uid === txResult.donorId ? '/my-listings' : '/my-claims',
           listingId: txResult.listingId,
           reservationId: txResult.reservationId,
           title: `Pickup reservation expired — ${txResult.title}`,

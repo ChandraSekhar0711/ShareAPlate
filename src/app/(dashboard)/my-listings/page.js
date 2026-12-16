@@ -1,7 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardList,
@@ -12,6 +11,7 @@ import {
   PackageCheck,
   PlusCircle,
   ShieldCheck,
+  Sparkles,
   Trash2,
   UserCheck,
   XCircle,
@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ROUTES } from '@/lib/constants/routes';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { useFoodListings } from '@/features/food-listings/hooks/useFoodListings';
+import { useDonorListings } from '@/features/food-listings/hooks/useFoodListings';
 import { useReservations } from '@/features/reservations/hooks/useReservations';
 import { isReservationExpired } from '@/features/reservations/services/reservationService';
 import {
@@ -32,22 +32,27 @@ import {
   LISTING_STATUS,
 } from '@/features/food-listings/constants/foodCategories';
 import { ReservationStatus } from '@/features/reservations/components/ReservationStatus';
+import {
+  ActivityManagementCard,
+  ActivityManagementLayout,
+} from '@/features/reservations/components/ActivityManagementLayout';
 import { formatPickupWindow, formatRelativeTime } from '@/lib/utils/dateUtils';
-import { Loading } from '@/components/common/Loading';
-import { EmptyState } from '@/components/common/EmptyState';
+
+const PAGE_SIZE = 8;
 
 const FILTER_TABS = [
-  { key: 'all', label: 'All' },
+  { key: 'all', label: 'All Listings' },
   { key: 'pending', label: 'Pending Requests' },
   { key: 'accepted', label: 'Ready for Pickup' },
-  { key: 'picked_up', label: 'Awaiting Confirmation' },
+  { key: 'picked_up', label: 'Picked Up' },
   { key: 'available', label: 'Available' },
   { key: 'delivered', label: 'Delivered' },
 ];
 
 export default function MyListingsPage() {
   const { user, profile, loading: authLoading } = useAuth();
-  const { listings, loading, removeListing } = useFoodListings();
+  const currentUserId = user?.uid || profile?.uid || null;
+  const { listings: myListings, loading, removeListing } = useDonorListings(currentUserId);
   const {
     donorReservations,
     acceptReservation,
@@ -58,16 +63,15 @@ export default function MyListingsPage() {
   } = useReservations();
 
   const [activeTab, setActiveTab] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [busyId, setBusyId] = useState(null);
   const [instructionInputs, setInstructionInputs] = useState({});
   const [codeInputs, setCodeInputs] = useState({});
 
-  const currentUserId = user?.uid || profile?.uid || null;
-
-  const myListings = useMemo(() => {
-    if (!currentUserId) return [];
-    return listings.filter((item) => item.donorId === currentUserId);
-  }, [listings, currentUserId]);
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [activeTab, searchQuery]);
 
   const findActiveReservationForListing = (listing) => {
     if (listing.activeReservationId) {
@@ -108,23 +112,72 @@ export default function MyListingsPage() {
   }, [myListings]);
 
   const filteredListings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return myListings.filter((item) => {
       switch (activeTab) {
         case 'pending':
-          return item.status === LISTING_STATUS.RESERVED;
+          if (item.status !== LISTING_STATUS.RESERVED) return false;
+          break;
         case 'accepted':
-          return isListingReadyForPickup(item.status);
+          if (!isListingReadyForPickup(item.status)) return false;
+          break;
         case 'picked_up':
-          return item.status === LISTING_STATUS.PICKED_UP;
+          if (item.status !== LISTING_STATUS.PICKED_UP) return false;
+          break;
         case 'available':
-          return item.status === LISTING_STATUS.AVAILABLE;
+          if (item.status !== LISTING_STATUS.AVAILABLE) return false;
+          break;
         case 'delivered':
-          return isListingDelivered(item.status);
+          if (!isListingDelivered(item.status)) return false;
+          break;
         default:
-          return true;
+          break;
       }
+
+      if (!q) return true;
+      return (
+        item.title?.toLowerCase().includes(q) ||
+        item.neighborhood?.toLowerCase().includes(q) ||
+        item.claimedByName?.toLowerCase().includes(q) ||
+        getCategoryLabel(item.category).toLowerCase().includes(q)
+      );
     });
-  }, [myListings, activeTab]);
+  }, [myListings, activeTab, searchQuery]);
+
+  const visibleListings = useMemo(
+    () => filteredListings.slice(0, visibleCount),
+    [filteredListings, visibleCount]
+  );
+
+  const metrics = useMemo(
+    () => [
+      {
+        label: 'Total Listings',
+        value: tabCounts.all,
+        helper: 'Food shares posted',
+        icon: ClipboardList,
+      },
+      {
+        label: 'Available',
+        value: tabCounts.available,
+        helper: 'Open for neighbor claims',
+        icon: Sparkles,
+      },
+      {
+        label: 'Action Needed',
+        value: tabCounts.pending + tabCounts.accepted,
+        helper: `${tabCounts.pending} pending · ${tabCounts.accepted} ready`,
+        icon: Clock,
+      },
+      {
+        label: 'Delivered',
+        value: tabCounts.delivered,
+        helper: 'Completed handoffs',
+        icon: CheckCircle2,
+      },
+    ],
+    [tabCounts]
+  );
 
   const handleAcceptRequest = async (item, matchedRes) => {
     setBusyId(item.id);
@@ -236,364 +289,347 @@ export default function MyListingsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
-        <div>
-          <p className="text-xs font-medium text-muted-foreground">Workspace / My Listings</p>
-          <h1 className="font-display text-3xl font-semibold text-foreground mt-1">
-            Manage Your Food Listings
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Review self-pickup requests, verify handover codes, and track completed donations in real time.
-          </p>
-        </div>
-        <Button asChild size="sm" className="whitespace-nowrap self-start sm:self-auto">
-          <Link href={ROUTES.DONATE}>
-            <PlusCircle className="w-4 h-4 mr-1.5" />
-            New Listing
-          </Link>
-        </Button>
-      </header>
+    <ActivityManagementLayout
+      eyebrow="Workspace / My Listings"
+      title="My Listings"
+      description="Review pickup requests, verify handover codes, and track your shared meals."
+      primaryAction={{
+        label: 'New Listing',
+        href: ROUTES.DONATE,
+        icon: PlusCircle,
+      }}
+      metrics={metrics}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      searchPlaceholder="Search by meal title, neighborhood, or claimant..."
+      filterTabs={FILTER_TABS}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      tabCounts={tabCounts}
+      totalItemsCount={myListings.length}
+      filteredCount={filteredListings.length}
+      loading={authLoading || loading}
+      loadingLabel="Loading your listings"
+      visibleCount={visibleListings.length}
+      hasMore={filteredListings.length > visibleListings.length}
+      remainingCount={filteredListings.length - visibleListings.length}
+      onShowMore={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+      emptyAllState={{
+        icon: ClipboardList,
+        title: "You haven't posted any listings yet",
+        description:
+          'Share surplus food from your kitchen or cafe to help neighbors nearby. Only listings you create appear here.',
+        actionLabel: 'Create First Listing',
+        actionHref: ROUTES.DONATE,
+      }}
+      emptyFilteredState={{
+        icon: PackageCheck,
+        title: 'No matching listings',
+        description:
+          'Try clearing your search or switching status tabs to view your other food listings.',
+        actionLabel: 'Reset Filters',
+        onAction: () => {
+          setActiveTab('all');
+          setSearchQuery('');
+        },
+      }}
+    >
+      {visibleListings.map((item) => {
+        const matchedRes = findActiveReservationForListing(item);
+        const claimantName = matchedRes?.claimantName || item.claimedByName || '';
+        const claimantMeta = [
+          matchedRes?.claimantRole ? matchedRes.claimantRole : null,
+          matchedRes?.claimantNeighborhood || null,
+          matchedRes?.claimantEmail || null,
+        ].filter(Boolean);
+        const pickupCode = matchedRes?.pickupCode || item.pickupCode || '';
+        const isBusy = busyId === item.id;
+        const expired = matchedRes ? isReservationExpired(matchedRes) : false;
+        const showWorkflowStatus = item.status !== LISTING_STATUS.AVAILABLE;
 
-      {myListings.length > 0 && (
-        <div
-          className="flex flex-wrap items-center gap-2"
-          role="tablist"
-          aria-label="Filter your listings by pickup status"
-        >
-          {FILTER_TABS.map((tab) => {
-            const active = activeTab === tab.key;
-            const count = tabCounts[tab.key] || 0;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.key)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors inline-flex items-center gap-1.5 ${
-                  active
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-card text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`tabular-nums text-[11px] ${
-                    active ? 'text-primary-foreground/80' : 'text-muted-foreground'
-                  }`}
-                >
-                  ({count})
+        const nextActionText = (() => {
+          if (item.status === LISTING_STATUS.AVAILABLE) {
+            return 'Open for neighbors to claim within 7 km.';
+          }
+          if (item.status === LISTING_STATUS.RESERVED) {
+            return expired
+              ? 'This request expired. Reopen the listing so another neighbor can claim it.'
+              : `Review ${claimantName || 'the neighbor'}’s request and accept or reject below.`;
+          }
+          if (isListingReadyForPickup(item.status)) {
+            return expired
+              ? 'The pickup window expired. Expire and reopen this listing below.'
+              : 'When the claimant arrives, enter their verification code below to confirm handover.';
+          }
+          if (item.status === LISTING_STATUS.PICKED_UP) {
+            return `Waiting for ${claimantName || 'the claimant'} to tap Confirm Received.`;
+          }
+          if (isListingDelivered(item.status)) {
+            return `Collected by ${claimantName || 'neighbor'}. Meal rescue complete.`;
+          }
+          return '';
+        })();
+
+        const topRightNode =
+          item.status === LISTING_STATUS.AVAILABLE ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={isBusy}
+              className="text-destructive hover:text-destructive h-8 px-2.5"
+              onClick={() => handleDelete(item)}
+            >
+              <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+              Delete
+            </Button>
+          ) : isListingDelivered(item.status) ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="w-4 h-4" />
+              Delivered
+            </span>
+          ) : null;
+
+        return (
+          <ActivityManagementCard
+            key={item.id}
+            imageUrl={item.imageUrl}
+            title={item.title}
+            metaItems={[
+              getCategoryLabel(item.category),
+              `${item.servings} ${Number(item.servings) === 1 ? 'serving' : 'servings'}`,
+              `Posted ${formatRelativeTime(item.createdAt)}`,
+              `Best before ${formatPickupWindow(item.bestBefore)}`,
+            ]}
+            locationLine={
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span className="text-foreground font-medium">
+                  {item.neighborhood || 'Neighborhood'}
                 </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {authLoading || loading ? (
-        <Loading label="Loading your listings" rows={3} />
-      ) : myListings.length === 0 ? (
-        <EmptyState
-          icon={ClipboardList}
-          title="You haven't posted any listings yet"
-          description="Share surplus food from your kitchen or cafe to help neighbors nearby. Only listings you create appear here."
-          actionLabel="Create First Listing"
-          actionHref={ROUTES.DONATE}
-        />
-      ) : filteredListings.length === 0 ? (
-        <EmptyState
-          icon={PackageCheck}
-          title="No listings in this stage"
-          description="Switch filter tabs above to view your other food listings and pickup requests."
-        />
-      ) : (
-        <div className="space-y-4">
-          {filteredListings.map((item) => {
-            const matchedRes = findActiveReservationForListing(item);
-            const claimantName = matchedRes?.claimantName || item.claimedByName || '';
-            const claimantMeta = [
-              matchedRes?.claimantRole ? matchedRes.claimantRole : null,
-              matchedRes?.claimantNeighborhood || null,
-              matchedRes?.claimantEmail || null,
-            ].filter(Boolean);
-            const pickupCode = matchedRes?.pickupCode || item.pickupCode || '';
-            const isBusy = busyId === item.id;
-            const expired = matchedRes ? isReservationExpired(matchedRes) : false;
-            const showWorkflowStatus = item.status !== LISTING_STATUS.AVAILABLE;
-
-            return (
-              <article
-                key={item.id}
-                className="rounded-xl border border-border bg-card p-5 space-y-4"
-              >
-                <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                  <div className="space-y-2 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <span>{getCategoryLabel(item.category)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{item.servings} servings</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" />
-                        Best before {formatPickupWindow(item.bestBefore)}
+                {item.pickupAddress && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{item.pickupAddress}</span>
+                  </>
+                )}
+              </span>
+            }
+            counterpartyLine={
+              claimantName ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <span>
+                    Claimant: <strong className="text-foreground">{claimantName}</strong>
+                  </span>
+                </span>
+              ) : null
+            }
+            statusNode={
+              showWorkflowStatus ? (
+                <ReservationStatus
+                  status={item.status}
+                  pickupCode={
+                    item.status === LISTING_STATUS.RESERVED ||
+                    isListingReadyForPickup(item.status)
+                      ? pickupCode
+                      : null
+                  }
+                  pickupConfirmed={Boolean(
+                    item.pickupConfirmed || matchedRes?.pickupConfirmed
+                  )}
+                  perspective="donor"
+                  showProgress
+                />
+              ) : (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  Available for Pickup Requests
+                </span>
+              )
+            }
+            topRightNode={topRightNode}
+            nextActionText={nextActionText}
+          >
+            {/* Pending Approval Details & Accept / Reject Controls */}
+            {item.status === LISTING_STATUS.RESERVED && (
+              <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-foreground inline-flex items-center gap-1.5">
+                      <UserCheck className="w-4 h-4 text-primary shrink-0" />
+                      <span>
+                        Requested by {claimantName || 'Neighbor'}
+                        {matchedRes?.claimantVerified ? ' (Verified)' : ''}
                       </span>
-                    </div>
-
-                    <h2 className="text-base font-semibold text-foreground">
-                      {item.title}
-                    </h2>
-
-                    <p className="text-xs text-muted-foreground inline-flex flex-wrap items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                      <span className="text-foreground font-medium">
-                        {item.neighborhood || 'Neighborhood'}
-                      </span>
-                      {item.pickupAddress && (
+                    </p>
+                    {claimantMeta.length > 0 && (
+                      <p className="text-xs text-muted-foreground capitalize">
+                        {claimantMeta.join(' · ')}
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      Requested{' '}
+                      {matchedRes?.createdAt
+                        ? formatRelativeTime(matchedRes.createdAt)
+                        : 'just now'}
+                      {matchedRes?.expiresAt && (
                         <>
-                          <span aria-hidden="true">·</span>
-                          <span>{item.pickupAddress}</span>
+                          {' · '}
+                          {expired
+                            ? 'Reservation expired'
+                            : `Expires ${formatPickupWindow(matchedRes.expiresAt)}`}
                         </>
                       )}
                     </p>
-
-                    {showWorkflowStatus ? (
-                      <div className="pt-1">
-                        <ReservationStatus
-                          status={item.status}
-                          pickupCode={
-                            item.status === LISTING_STATUS.RESERVED ||
-                            isListingReadyForPickup(item.status)
-                              ? pickupCode
-                              : null
-                          }
-                          pickupConfirmed={Boolean(
-                            item.pickupConfirmed || matchedRes?.pickupConfirmed
-                          )}
-                          perspective="donor"
-                          showProgress
-                        />
-                      </div>
-                    ) : (
-                      <div className="pt-1">
-                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                          Available for Pickup Requests
-                        </span>
-                      </div>
-                    )}
                   </div>
-
-                  {item.status === LISTING_STATUS.AVAILABLE && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={isBusy}
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => handleDelete(item)}
-                      >
-                        <Trash2 className="w-3.5 h-3.5 mr-1.5" />
-                        Delete
-                      </Button>
-                    </div>
-                  )}
-
-                  {isListingDelivered(item.status) && (
-                    <div className="flex flex-col items-start lg:items-end gap-1 shrink-0">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 className="w-4 h-4" />
-                        Delivered
-                      </span>
-                      {claimantName && (
-                        <p className="text-xs text-muted-foreground">
-                          Collected by {claimantName}
-                        </p>
-                      )}
-                    </div>
+                  {pickupCode && (
+                    <span className="text-xs font-mono text-muted-foreground shrink-0">
+                      Verification code:{' '}
+                      <strong className="text-foreground">{pickupCode}</strong>
+                    </span>
                   )}
                 </div>
 
-                {/* Step 2: Pending Approval Details & Accept / Reject Controls */}
-                {item.status === LISTING_STATUS.RESERVED && (
-                  <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-4 space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                      <div className="space-y-1">
-                        <p className="text-xs font-semibold text-foreground inline-flex items-center gap-1.5">
-                          <UserCheck className="w-4 h-4 text-primary shrink-0" />
-                          <span>
-                            Requested by {claimantName || 'Neighbor'}
-                            {matchedRes?.claimantVerified ? ' (Verified)' : ''}
-                          </span>
-                        </p>
-                        {claimantMeta.length > 0 && (
-                          <p className="text-xs text-muted-foreground capitalize">
-                            {claimantMeta.join(' · ')}
-                          </p>
-                        )}
-                        <p className="text-xs text-muted-foreground">
-                          Requested {matchedRes?.createdAt ? formatRelativeTime(matchedRes.createdAt) : 'just now'}
-                          {matchedRes?.expiresAt && (
-                            <>
-                              {' · '}
-                              {expired
-                                ? 'Reservation expired'
-                                : `Expires ${formatPickupWindow(matchedRes.expiresAt)}`}
-                            </>
-                          )}
-                        </p>
-                      </div>
-                      {pickupCode && (
-                        <span className="text-xs font-mono text-muted-foreground shrink-0">
-                          Verification code: <strong className="text-foreground">{pickupCode}</strong>
-                        </span>
-                      )}
+                {!expired ? (
+                  <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                    <Input
+                      value={instructionInputs[item.id] ?? item.pickupInstructions ?? ''}
+                      onChange={(e) =>
+                        setInstructionInputs((prev) => ({
+                          ...prev,
+                          [item.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Optional pickup instructions (e.g., Ring bell #2, porch cooler)"
+                      className="bg-background text-xs h-9 flex-1"
+                    />
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isBusy}
+                        onClick={() => handleRejectRequest(item, matchedRes)}
+                      >
+                        <XCircle className="w-3.5 h-3.5 mr-1.5" />
+                        Reject
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => handleAcceptRequest(item, matchedRes)}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+                        {isBusy ? 'Accepting...' : 'Accept Request'}
+                      </Button>
                     </div>
-
-                    {!expired ? (
-                      <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-                        <Input
-                          value={
-                            instructionInputs[item.id] ?? item.pickupInstructions ?? ''
-                          }
-                          onChange={(e) =>
-                            setInstructionInputs((prev) => ({
-                              ...prev,
-                              [item.id]: e.target.value,
-                            }))
-                          }
-                          placeholder="Optional pickup instructions (e.g., Ring bell #2, porch cooler)"
-                          className="bg-background text-xs h-9 flex-1"
-                        />
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={isBusy}
-                            onClick={() => handleRejectRequest(item, matchedRes)}
-                          >
-                            <XCircle className="w-3.5 h-3.5 mr-1.5" />
-                            Reject
-                          </Button>
-                          <Button
-                            size="sm"
-                            disabled={isBusy}
-                            onClick={() => handleAcceptRequest(item, matchedRes)}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-                            {isBusy ? 'Accepting...' : 'Accept Request'}
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <p className="text-xs text-destructive inline-flex items-center gap-1.5">
-                          <Hourglass className="w-3.5 h-3.5" />
-                          This pickup request expired before acceptance.
-                        </p>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={isBusy}
-                          onClick={() => handleExpireAndReopen(item, matchedRes)}
-                        >
-                          Reopen as Available
-                        </Button>
-                      </div>
-                    )}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <p className="text-xs text-destructive inline-flex items-center gap-1.5">
+                      <Hourglass className="w-3.5 h-3.5" />
+                      This pickup request expired before acceptance.
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isBusy}
+                      onClick={() => handleExpireAndReopen(item, matchedRes)}
+                    >
+                      Reopen as Available
+                    </Button>
                   </div>
                 )}
+              </div>
+            )}
 
-                {/* Step 3: Accepted / Ready for Pickup — Donor Verifies Claimant's Handover Code */}
-                {isListingReadyForPickup(item.status) && (
-                  <div className="rounded-lg border border-sky-500/25 bg-sky-500/5 p-4 space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="space-y-0.5">
-                        <p className="text-xs font-semibold text-foreground">
-                          Accepted for self-pickup by {claimantName || 'Neighbor'}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          The claimant has your pickup location &amp; directions. When they arrive, enter their verification code below to confirm handover.
-                        </p>
-                      </div>
-                      {matchedRes?.expiresAt && (
-                        <span className="text-xs text-muted-foreground tabular-nums shrink-0">
-                          {expired
-                            ? 'Pickup window expired'
-                            : `Window ends ${formatPickupWindow(matchedRes.expiresAt)}`}
-                        </span>
-                      )}
-                    </div>
-
-                    {!expired ? (
-                      <div className="flex flex-col sm:flex-row gap-2.5">
-                        <div className="relative flex-1 max-w-xs">
-                          <KeyRound className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                          <Input
-                            value={codeInputs[item.id] || ''}
-                            onChange={(e) =>
-                              setCodeInputs((prev) => ({
-                                ...prev,
-                                [item.id]: e.target.value.toUpperCase(),
-                              }))
-                            }
-                            placeholder="Enter claimant code (e.g., SAP-1234)"
-                            className="bg-background pl-8 text-xs h-9 font-mono uppercase"
-                          />
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            size="sm"
-                            disabled={isBusy}
-                            onClick={() => handleVerifyPickupCode(item, matchedRes)}
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
-                            {isBusy ? 'Verifying...' : 'Verify Pickup Code'}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={isBusy}
-                            onClick={() => handleCancelAccepted(item, matchedRes)}
-                          >
-                            Cancel Pickup
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs text-destructive inline-flex items-center gap-1.5">
-                          <Hourglass className="w-3.5 h-3.5" />
-                          The pickup window expired without handover.
-                        </p>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={isBusy}
-                          onClick={() => handleExpireAndReopen(item, matchedRes)}
-                        >
-                          Expire &amp; Reopen Listing
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Step 4: Handover Verified — Waiting on Claimant Receipt Confirmation */}
-                {item.status === LISTING_STATUS.PICKED_UP && (
-                  <div className="rounded-lg border border-indigo-500/25 bg-indigo-500/5 p-3.5 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-foreground inline-flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                      <span>
-                        Pickup verified for <strong>{claimantName || 'claimant'}</strong>. This listing will automatically switch to <strong>Delivered</strong> once they confirm receipt.
-                      </span>
+            {/* Accepted / Ready for Pickup — Donor Verifies Claimant's Handover Code */}
+            {isListingReadyForPickup(item.status) && (
+              <div className="rounded-lg border border-sky-500/25 bg-sky-500/5 p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-foreground">
+                      Accepted for self-pickup by {claimantName || 'Neighbor'}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      The claimant has your pickup location &amp; directions. Enter their verification code at handover.
                     </p>
                   </div>
+                  {matchedRes?.expiresAt && (
+                    <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+                      {expired
+                        ? 'Pickup window expired'
+                        : `Window ends ${formatPickupWindow(matchedRes.expiresAt)}`}
+                    </span>
+                  )}
+                </div>
+
+                {!expired ? (
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <div className="relative flex-1 max-w-xs">
+                      <KeyRound className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Input
+                        value={codeInputs[item.id] || ''}
+                        onChange={(e) =>
+                          setCodeInputs((prev) => ({
+                            ...prev,
+                            [item.id]: e.target.value.toUpperCase(),
+                          }))
+                        }
+                        placeholder="Enter claimant code (e.g., SAP-1234)"
+                        className="bg-background pl-8 text-xs h-9 font-mono uppercase"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => handleVerifyPickupCode(item, matchedRes)}
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
+                        {isBusy ? 'Verifying...' : 'Verify Pickup Code'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isBusy}
+                        onClick={() => handleCancelAccepted(item, matchedRes)}
+                      >
+                        Cancel Pickup
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-destructive inline-flex items-center gap-1.5">
+                      <Hourglass className="w-3.5 h-3.5" />
+                      The pickup window expired without handover.
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isBusy}
+                      onClick={() => handleExpireAndReopen(item, matchedRes)}
+                    >
+                      Expire &amp; Reopen Listing
+                    </Button>
+                  </div>
                 )}
-              </article>
-            );
-          })}
-        </div>
-      )}
-    </div>
+              </div>
+            )}
+
+            {/* Handover Verified — Waiting on Claimant Receipt Confirmation */}
+            {item.status === LISTING_STATUS.PICKED_UP && (
+              <div className="rounded-lg border border-indigo-500/25 bg-indigo-500/5 p-3.5 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-foreground inline-flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <span>
+                    Pickup verified for <strong>{claimantName || 'claimant'}</strong>. This listing will switch to <strong>Delivered</strong> once they confirm receipt.
+                  </span>
+                </p>
+              </div>
+            )}
+          </ActivityManagementCard>
+        );
+      })}
+    </ActivityManagementLayout>
   );
 }

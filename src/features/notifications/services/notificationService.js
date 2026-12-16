@@ -120,10 +120,11 @@ export async function createNotification({
       : eventType === 'claim_requested' ||
           eventType === 'receipt_confirmed' ||
           String(title || '').toLowerCase().includes('new pickup request') ||
+          String(title || '').toLowerCase().includes('new food request') ||
           String(title || '').toLowerCase().includes('claim request')
         ? '/my-listings'
         : type === 'reservation'
-          ? '/dashboard'
+          ? '/my-claims'
           : '/notifications';
 
   const payload = {
@@ -178,6 +179,8 @@ export async function createNotification({
     link: safeLink,
     listingId: payload.listingId || null,
     reservationId: payload.reservationId || null,
+    eventType: payload.eventType || null,
+    eventKey: payload.eventKey || null,
   }).catch(() => {
     // Non-blocking background push dispatch
   });

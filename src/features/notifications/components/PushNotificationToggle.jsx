@@ -1,7 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { BellRing, BellOff, Send } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  BellOff,
+  BellRing,
+  CheckCircle2,
+  RefreshCw,
+  Send,
+  WifiOff,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -10,6 +18,8 @@ import {
   enablePushNotifications,
   getPushRuntimeConfig,
   isPushMessagingSupported,
+  isPushOptedOut,
+  refreshExistingPushRegistration,
   seedPushRuntimeConfig,
   sendPushNotification,
 } from '@/lib/firebase/messaging';
@@ -31,13 +41,44 @@ export function PushNotificationToggle({
   const [supported, setSupported] = useState(true);
   const [configLoading, setConfigLoading] = useState(!hasInitialVapid);
   const [vapidConfigured, setVapidConfigured] = useState(hasInitialVapid);
+  const [serverConfigured, setServerConfigured] = useState(Boolean(initialServerConfigured));
   const [permission, setPermission] = useState('default');
   const [enabled, setEnabled] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
 
+  const syncPermissionState = useCallback(
+    (isSupportedBrowser, hasVapid, shouldRefresh = true) => {
+      if (typeof window !== 'undefined' && typeof navigator !== 'undefined') {
+        setIsOnline(navigator.onLine !== false);
+      }
+      if (!isSupportedBrowser || typeof Notification === 'undefined') {
+        setPermission('default');
+        setEnabled(false);
+        return;
+      }
+
+      const perm = Notification.permission;
+      const isActive = perm === 'granted' && hasVapid && !isPushOptedOut();
+      setPermission(perm);
+      setEnabled(isActive);
+
+      if (shouldRefresh && isActive && user?.uid) {
+        refreshExistingPushRegistration();
+      }
+    },
+    [user?.uid]
+  );
+
   useEffect(() => {
     let active = true;
+    let permissionStatus = null;
+
+    if (typeof navigator !== 'undefined') {
+      setIsOnline(navigator.onLine !== false);
+    }
+
     if (hasInitialVapid) {
       seedPushRuntimeConfig({
         vapidKey: initialVapidKey,
@@ -59,17 +100,58 @@ export function PushNotificationToggle({
         setSupported(ok);
         const hasVapid = Boolean(runtimeConfig?.vapidConfigured);
         setVapidConfigured(hasVapid);
-        if (ok && typeof Notification !== 'undefined') {
-          setPermission(Notification.permission);
-          setEnabled(Notification.permission === 'granted' && hasVapid);
-        }
+        setServerConfigured(Boolean(runtimeConfig?.serverConfigured));
+        syncPermissionState(ok, hasVapid, true);
         setConfigLoading(false);
+
+        if (ok && typeof navigator !== 'undefined' && navigator.permissions?.query) {
+          navigator.permissions
+            .query({ name: 'notifications' })
+            .then((status) => {
+              if (!active) return;
+              permissionStatus = status;
+              status.onchange = () => syncPermissionState(ok, hasVapid, true);
+            })
+            .catch(() => {});
+        }
       }
     );
+
+    const handleOnline = () => {
+      if (!active) return;
+      setIsOnline(true);
+      syncPermissionState(supported, vapidConfigured, true);
+    };
+    const handleOffline = () => {
+      if (!active) return;
+      setIsOnline(false);
+    };
+    const handleFocus = () => {
+      if (!active) return;
+      syncPermissionState(supported, vapidConfigured, false);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('focus', handleFocus);
+
     return () => {
       active = false;
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('focus', handleFocus);
+      if (permissionStatus) {
+        permissionStatus.onchange = null;
+      }
     };
-  }, [hasInitialVapid, initialVapidKey, initialServerConfigured]);
+  }, [
+    hasInitialVapid,
+    initialVapidKey,
+    initialServerConfigured,
+    supported,
+    vapidConfigured,
+    syncPermissionState,
+  ]);
 
   const handleEnable = async () => {
     setBusy(true);
@@ -77,8 +159,9 @@ export function PushNotificationToggle({
       const result = await enablePushNotifications();
       setPermission('granted');
       setEnabled(true);
+      setServerConfigured(Boolean(result.serverConfigured));
       if (result.serverConfigured) {
-        toast.success('Background push notifications enabled for this device.');
+        toast.success('Chrome push notifications enabled for this device.');
       } else {
         toast.success(
           'Browser permission granted. Add Firebase Admin secrets on the server to complete background delivery.'
@@ -107,6 +190,15 @@ export function PushNotificationToggle({
     }
   };
 
+  const handleRecheck = () => {
+    syncPermissionState(supported, vapidConfigured, true);
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      toast.success('Notification permission detected as Allowed.');
+    } else {
+      toast.info('Notifications are still blocked in Chrome site settings.');
+    }
+  };
+
   const handleTestPush = async () => {
     if (!user?.uid) return;
     setTesting(true);
@@ -114,11 +206,13 @@ export function PushNotificationToggle({
       const result = await sendPushNotification({
         targetUserId: user.uid,
         title: 'ShareAPlate Push Test',
-        message: 'Background push notifications are working on this device.',
+        message: 'Native Chrome push notifications are working on this device.',
         link: '/notifications',
+        eventType: 'push_test',
+        eventKey: `push_test_${Date.now()}`,
       });
       if (result?.sent) {
-        toast.success('Test push notification sent!');
+        toast.success('Test notification sent! Look for your Chrome/OS alert.');
       } else if (result?.configured === false) {
         toast.info(
           'Add your Firebase Admin server credentials in environment secrets to send background push notifications.'
@@ -133,69 +227,132 @@ export function PushNotificationToggle({
     }
   };
 
-  if (!supported) {
-    return null;
+  let statusLabel = 'Not Enabled';
+  let statusTone = 'bg-muted text-muted-foreground';
+  if (configLoading) {
+    statusLabel = 'Checking';
+  } else if (!supported) {
+    statusLabel = 'Unsupported';
+  } else if (!isOnline) {
+    statusLabel = 'Offline';
+    statusTone = 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+  } else if (!vapidConfigured) {
+    statusLabel = 'Setup Required';
+    statusTone = 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+  } else if (permission === 'denied') {
+    statusLabel = 'Blocked in Chrome';
+    statusTone = 'bg-destructive/15 text-destructive';
+  } else if (enabled) {
+    statusLabel = 'Active';
+    statusTone = 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
   }
 
   return (
-    <div className="max-w-3xl rounded-xl border border-border bg-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div className="flex items-start gap-3.5 min-w-0">
-        <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-          {enabled ? <BellRing className="w-5 h-5" /> : <BellOff className="w-5 h-5" />}
+    <div className="max-w-3xl rounded-xl border border-border bg-card p-5 space-y-3.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            {!isOnline ? (
+              <WifiOff className="w-5 h-5" />
+            ) : enabled ? (
+              <BellRing className="w-5 h-5" />
+            ) : (
+              <BellOff className="w-5 h-5" />
+            )}
+          </div>
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-foreground">
+                Chrome Browser Push Notifications (FCM)
+              </h2>
+              <span
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${statusTone}`}
+              >
+                {enabled && <CheckCircle2 className="w-3 h-3" />}
+                {statusLabel}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {configLoading
+                ? 'Checking browser and push notification configuration...'
+                : !supported
+                  ? 'This browser does not support Service Worker Web Push notifications. Use desktop or Android Chrome, Edge, or Firefox.'
+                  : !vapidConfigured
+                    ? 'Add NEXT_PUBLIC_FIREBASE_VAPID_KEY and Firebase Admin credentials in your environment secrets to activate background push alerts.'
+                    : !isOnline
+                      ? 'You are currently offline. Reconnect to register this device or send a test push notification.'
+                      : permission === 'denied'
+                        ? 'Chrome is currently blocking notifications for ShareAPlate.'
+                        : enabled
+                          ? serverConfigured
+                            ? 'Active on this device. Claim, acceptance, handover, and delivery alerts appear as Chrome/OS notifications across tabs and background windows.'
+                            : 'Browser notification permission is granted. Add Firebase Admin server secrets to finish background delivery.'
+                          : 'Enable Chrome push alerts to receive claim requests, pickup confirmations, and delivery updates even in another tab or when Chrome is minimized.'}
+            </p>
+          </div>
         </div>
-        <div className="space-y-1 min-w-0">
-          <h2 className="text-sm font-semibold text-foreground">
-            Background Push Notifications (FCM)
-          </h2>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {configLoading
-              ? 'Checking push notification settings...'
-              : !vapidConfigured
-                ? 'Add NEXT_PUBLIC_FIREBASE_VAPID_KEY and Firebase Admin credentials in your environment secrets to activate background push alerts.'
-                : permission === 'denied'
-                  ? 'Notifications are blocked by your browser. Re-enable them in your site permissions to receive claim and delivery alerts.'
-                  : enabled
-                    ? 'Active on this device. You will receive claim, pickup confirmation, and delivery alerts even when ShareAPlate is closed.'
-                    : 'Get instant alerts on this device when someone claims your listing, confirms pickup, or completes delivery.'}
-          </p>
-        </div>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        {enabled ? (
-          <>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {!supported ? null : enabled ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleTestPush}
+                disabled={testing || busy || !isOnline}
+              >
+                <Send className="w-3.5 h-3.5 mr-1.5" />
+                {testing ? 'Sending...' : 'Send Test'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={handleDisable}
+                disabled={busy || testing}
+              >
+                Disable
+              </Button>
+            </>
+          ) : permission === 'denied' ? (
             <Button
               type="button"
               size="sm"
               variant="outline"
-              onClick={handleTestPush}
-              disabled={testing || busy}
+              onClick={handleRecheck}
+              disabled={busy}
             >
-              <Send className="w-3.5 h-3.5 mr-1.5" />
-              {testing ? 'Sending...' : 'Send Test'}
+              <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+              Recheck Status
             </Button>
+          ) : (
             <Button
               type="button"
               size="sm"
-              variant="ghost"
-              onClick={handleDisable}
-              disabled={busy || testing}
+              onClick={handleEnable}
+              disabled={busy || configLoading || !vapidConfigured || !isOnline}
             >
-              Disable
+              <BellRing className="w-3.5 h-3.5 mr-1.5" />
+              {busy ? 'Enabling...' : 'Enable Push Notifications'}
             </Button>
-          </>
-        ) : (
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleEnable}
-            disabled={busy || configLoading || !vapidConfigured || permission === 'denied'}
-          >
-            <BellRing className="w-3.5 h-3.5 mr-1.5" />
-            {busy ? 'Enabling...' : 'Enable Push Alerts'}
-          </Button>
-        )}
+          )}
+        </div>
       </div>
+
+      {supported && permission === 'denied' && (
+        <div className="rounded-lg border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-muted-foreground">
+          <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            <span className="font-medium text-foreground">How to allow in Chrome:</span>{' '}
+            Click the tune/lock icon to the left of Chrome&apos;s address bar, open{' '}
+            <span className="font-medium text-foreground">Site settings</span>, set{' '}
+            <span className="font-medium text-foreground">Notifications</span> to{' '}
+            <span className="font-medium text-foreground">Allow</span>, then click{' '}
+            <span className="font-medium text-foreground">Recheck Status</span>.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

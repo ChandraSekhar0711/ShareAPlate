@@ -1,7 +1,7 @@
 'use client';
 
 import { MapPin, Clock } from 'lucide-react';
-import { formatDistance } from '../utils/distanceCalculator';
+import { formatDistanceKm } from '../utils/distanceCalculator';
 import { formatPickupWindow } from '@/lib/utils/dateUtils';
 import { ClaimFoodButton } from '@/features/reservations/components/ClaimFoodButton';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -15,8 +15,8 @@ export function NearbyFoodList({ listings, selectedId, onSelect, onClaimed }) {
     return (
       <EmptyState
         icon={MapPin}
-        title="No listings in this radius"
-        description="Increase the distance radius or choose a neighboring district to discover more fresh meals."
+        title="No available meals within 7 km"
+        description="Try searching another neighborhood or check back soon as local donors post fresh surplus meals."
       />
     );
   }
@@ -40,7 +40,7 @@ export function NearbyFoodList({ listings, selectedId, onSelect, onClaimed }) {
           >
             <div className="space-y-1.5 min-w-0">
               <p className="text-xs text-muted-foreground tabular-nums">
-                {item.neighborhood} · {formatDistance(item.distanceMiles)} · {item.servings} servings
+                {item.neighborhood} · {formatDistanceKm(item.distanceKm)} · {item.servings} servings
               </p>
               <h3 className="text-sm font-semibold text-foreground leading-snug">
                 {item.title}

@@ -1,21 +1,43 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import {
+  isPushOptedOut,
   refreshExistingPushRegistration,
+  registerMessagingServiceWorker,
   seedPushRuntimeConfig,
   subscribeForegroundMessages,
 } from '@/lib/firebase/messaging';
+
+const recentForegroundTags = new Map();
+
+function isDuplicateForegroundTag(tag) {
+  const now = Date.now();
+  for (const [key, ts] of recentForegroundTags.entries()) {
+    if (now - ts > 60000) {
+      recentForegroundTags.delete(key);
+    }
+  }
+  if (recentForegroundTags.has(tag)) {
+    return true;
+  }
+  recentForegroundTags.set(tag, now);
+  return false;
+}
+
+function sanitizeLink(rawLink) {
+  if (typeof rawLink === 'string' && /^\/(?!\/)[a-zA-Z0-9/_-]*$/.test(rawLink)) {
+    return rawLink;
+  }
+  return '/notifications';
+}
 
 export function PushNotificationBridge({
   initialVapidKey = '',
   initialServerConfigured = false,
 } = {}) {
   const { user } = useAuth();
-  const router = useRouter();
   const userId = user?.uid || null;
 
   if (initialVapidKey) {
@@ -34,26 +56,84 @@ export function PushNotificationBridge({
     }
     if (!userId) return undefined;
 
+    // Only refreshes an existing token when permission is already granted & user hasn't opted out
     refreshExistingPushRegistration();
+
+    let permissionStatus = null;
+    const handlePermissionOrFocus = () => {
+      if (
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted' &&
+        !isPushOptedOut()
+      ) {
+        refreshExistingPushRegistration();
+      }
+    };
+
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.permissions?.query
+    ) {
+      navigator.permissions
+        .query({ name: 'notifications' })
+        .then((status) => {
+          permissionStatus = status;
+          status.onchange = handlePermissionOrFocus;
+        })
+        .catch(() => {});
+    }
+
+    window.addEventListener('focus', handlePermissionOrFocus);
 
     let unsubscribe = () => {};
     let active = true;
 
     subscribeForegroundMessages((payload) => {
-      const title = payload?.notification?.title || 'ShareAPlate Update';
-      const body = payload?.notification?.body || '';
-      const rawLink = payload?.data?.link || '/notifications';
-      const safeLink = /^\/[a-zA-Z0-9/_-]*$/.test(rawLink)
-        ? rawLink
-        : '/notifications';
+      if (
+        typeof Notification === 'undefined' ||
+        Notification.permission !== 'granted' ||
+        isPushOptedOut()
+      ) {
+        return;
+      }
 
-      toast.info(title, {
-        description: body,
-        action: {
-          label: 'View',
-          onClick: () => router.push(safeLink),
-        },
-      });
+      const title =
+        payload?.notification?.title ||
+        payload?.data?.title ||
+        'ShareAPlate Update';
+      const body =
+        payload?.notification?.body ||
+        payload?.data?.body ||
+        'You have a new community food sharing update.';
+      const safeLink = sanitizeLink(
+        payload?.data?.link || payload?.fcmOptions?.link || '/notifications'
+      );
+      const tag =
+        payload?.data?.tag ||
+        `shareaplate-${payload?.data?.eventKey || payload?.data?.reservationId || payload?.data?.listingId || 'alert'}`;
+
+      if (isDuplicateForegroundTag(tag)) {
+        return;
+      }
+
+      registerMessagingServiceWorker()
+        .then((registration) =>
+          registration.showNotification(title, {
+            body,
+            icon: '/icons/notification-icon.png',
+            badge: '/icons/notification-badge.png',
+            tag,
+            renotify: false,
+            data: {
+              link: safeLink,
+              eventType: payload?.data?.eventType || null,
+              eventKey: payload?.data?.eventKey || null,
+              listingId: payload?.data?.listingId || null,
+              reservationId: payload?.data?.reservationId || null,
+            },
+          })
+        )
+        .catch(() => {});
     }).then((unsub) => {
       if (active) {
         unsubscribe = unsub;
@@ -65,8 +145,12 @@ export function PushNotificationBridge({
     return () => {
       active = false;
       unsubscribe();
+      window.removeEventListener('focus', handlePermissionOrFocus);
+      if (permissionStatus) {
+        permissionStatus.onchange = null;
+      }
     };
-  }, [userId, router, initialVapidKey, initialServerConfigured]);
+  }, [userId, initialVapidKey, initialServerConfigured]);
 
   return null;
 }

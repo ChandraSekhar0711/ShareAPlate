@@ -3,31 +3,47 @@ import {
   collection,
   deleteDoc,
   doc,
+  endAt,
   getDoc,
   getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
+  startAt,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import { db, COLLECTIONS } from '@/lib/firebase';
-import { encodeGeohash } from '@/features/discovery/services/geohashService';
+import {
+  encodeGeohash,
+  getGeohashSearchPrefixes,
+} from '@/features/discovery/services/geohashService';
+import { calculateDistanceKm } from '@/features/discovery/utils/distanceCalculator';
 import {
   canTransitionListingStatus,
   getListingStatusLabel,
   LISTING_STATUS,
 } from '../constants/foodCategories';
 
+function toIsoDate(value) {
+  if (!value) return new Date().toISOString();
+  if (typeof value?.toDate === 'function') {
+    return value.toDate().toISOString();
+  }
+  if (typeof value === 'number') {
+    return new Date(value).toISOString();
+  }
+  return String(value);
+}
+
 function normalizeListingDoc(item) {
   const data = item.data();
   return {
     id: item.id,
     ...data,
-    createdAt:
-      typeof data.createdAt?.toDate === 'function'
-        ? data.createdAt.toDate().toISOString()
-        : data.createdAt || new Date().toISOString(),
+    createdAt: toIsoDate(data.createdAt),
   };
 }
 
@@ -40,6 +56,132 @@ export async function fetchFoodListings() {
   const snap = await getDocs(q);
   if (snap.empty) return [];
   return sortByNewest(snap.docs.map(normalizeListingDoc));
+}
+
+export async function fetchNearbyAvailableListings(userLocation, radiusKm = 7) {
+  if (
+    !userLocation ||
+    typeof userLocation.lat !== 'number' ||
+    typeof userLocation.lng !== 'number'
+  ) {
+    return [];
+  }
+
+  const prefixes = getGeohashSearchPrefixes(
+    userLocation.lat,
+    userLocation.lng,
+    radiusKm
+  );
+  if (!prefixes.length) return [];
+
+  const snapshots = await Promise.all(
+    prefixes.map((prefix) =>
+      getDocs(
+        query(
+          collection(db, COLLECTIONS.FOOD_LISTINGS),
+          orderBy('geohash'),
+          startAt(prefix),
+          endAt(`${prefix}\uf8ff`),
+          limit(80)
+        )
+      )
+    )
+  );
+
+  const deduped = new Map();
+  snapshots.forEach((snap) => {
+    snap.docs.forEach((docSnap) => {
+      if (!deduped.has(docSnap.id)) {
+        deduped.set(docSnap.id, normalizeListingDoc(docSnap));
+      }
+    });
+  });
+
+  const nearby = [];
+  deduped.forEach((listing) => {
+    if (listing.status !== LISTING_STATUS.AVAILABLE) return;
+    const coords = listing.coordinates;
+    if (
+      !coords ||
+      typeof coords.lat !== 'number' ||
+      typeof coords.lng !== 'number'
+    ) {
+      return;
+    }
+
+    const distanceKm = calculateDistanceKm(userLocation, coords);
+    if (distanceKm === null || distanceKm > radiusKm) return;
+
+    nearby.push({
+      ...listing,
+      distanceKm,
+    });
+  });
+
+  return nearby.sort((a, b) => {
+    if (a.distanceKm !== b.distanceKm) return a.distanceKm - b.distanceKm;
+    return new Date(b.createdAt) - new Date(a.createdAt);
+  });
+}
+
+export async function fetchListingsByDonor(donorId) {
+  if (!donorId) return [];
+  const q = query(
+    collection(db, COLLECTIONS.FOOD_LISTINGS),
+    where('donorId', '==', donorId),
+    limit(100)
+  );
+  const snap = await getDocs(q);
+  if (snap.empty) return [];
+  return sortByNewest(snap.docs.map(normalizeListingDoc));
+}
+
+export function subscribeListingsByDonor(donorId, onData, onError) {
+  if (!donorId) {
+    onData([]);
+    return () => {};
+  }
+  const q = query(
+    collection(db, COLLECTIONS.FOOD_LISTINGS),
+    where('donorId', '==', donorId),
+    limit(100)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      if (snap.empty) {
+        onData([]);
+        return;
+      }
+      onData(sortByNewest(snap.docs.map(normalizeListingDoc)));
+    },
+    (err) => {
+      if (err?.code !== 'permission-denied') {
+        console.warn('Error subscribing to donor listings:', err?.message || err);
+      }
+      onData([]);
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function fetchListingsByIds(listingIds = []) {
+  const uniqueIds = Array.from(new Set(listingIds.filter(Boolean)));
+  if (!uniqueIds.length) return {};
+
+  const entries = await Promise.all(
+    uniqueIds.map(async (id) => {
+      try {
+        const snap = await getDoc(doc(db, COLLECTIONS.FOOD_LISTINGS, id));
+        if (!snap.exists()) return [id, null];
+        return [id, normalizeListingDoc(snap)];
+      } catch {
+        return [id, null];
+      }
+    })
+  );
+
+  return Object.fromEntries(entries.filter(([, val]) => Boolean(val)));
 }
 
 export function subscribeFoodListings(onData, onError) {

@@ -14,7 +14,7 @@ export function Hero() {
   const { metrics } = useImpactMetrics();
   const totals = metrics?.totals || {};
   const donateHref = user ? ROUTES.DONATE : buildLoginRedirectUrl(ROUTES.DONATE);
-  const nearbyHref = user ? ROUTES.NEARBY : buildLoginRedirectUrl(ROUTES.NEARBY);
+  const nearbyHref = user ? ROUTES.FOOD : buildLoginRedirectUrl(ROUTES.FOOD);
 
   return (
     <section className="border-b border-border bg-background">

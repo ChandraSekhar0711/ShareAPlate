@@ -13,6 +13,7 @@ export const ROUTES = {
   DONATE: '/donate',
   FOOD: '/food',
   NEARBY: '/nearby',
+  MY_CLAIMS: '/my-claims',
   MY_LISTINGS: '/my-listings',
   PROFILE: '/profile',
   NOTIFICATIONS: '/notifications',
@@ -27,19 +28,22 @@ export const ROUTES = {
 
 export const PUBLIC_NAV_ITEMS = [
   { label: 'Browse Food', href: ROUTES.FOOD },
-  { label: 'Nearby Map', href: ROUTES.NEARBY },
   { label: 'Donate', href: ROUTES.DONATE },
+  { label: 'Impact', href: ROUTES.IMPACT },
   { label: 'About', href: ROUTES.ABOUT },
 ];
 
 export const DASHBOARD_NAV_ITEMS = [
   { label: 'Overview', href: ROUTES.DASHBOARD, icon: 'LayoutDashboard' },
   { label: 'Browse Food', href: ROUTES.FOOD, icon: 'UtensilsCrossed' },
-  { label: 'Nearby Map', href: ROUTES.NEARBY, icon: 'MapPin' },
-  { label: 'Donate Meal', href: ROUTES.DONATE, icon: 'PlusCircle' },
+  { label: 'My Claims', href: ROUTES.MY_CLAIMS, icon: 'ShoppingBag' },
   { label: 'My Listings', href: ROUTES.MY_LISTINGS, icon: 'ClipboardList' },
-  { label: 'Impact', href: ROUTES.IMPACT, icon: 'BarChart3' },
   { label: 'Notifications', href: ROUTES.NOTIFICATIONS, icon: 'Bell' },
+];
+
+export const DASHBOARD_SECONDARY_NAV_ITEMS = [
+  { label: 'Donate Food', href: ROUTES.DONATE, icon: 'PlusCircle' },
+  { label: 'Impact', href: ROUTES.IMPACT, icon: 'BarChart3' },
   { label: 'Profile', href: ROUTES.PROFILE, icon: 'User' },
 ];
 

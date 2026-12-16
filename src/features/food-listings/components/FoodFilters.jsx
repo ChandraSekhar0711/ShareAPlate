@@ -11,16 +11,17 @@ export function FoodFilters({
   onCategoryChange,
   statusFilter,
   onStatusChange,
+  hideStatusFilter = false,
 }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search by meal, ingredient, or neighborhood..."
+            placeholder="Search by meal, donor, ingredient, or neighborhood..."
             className="pl-9 pr-9 bg-input-background"
           />
           {searchQuery && (
@@ -35,28 +36,30 @@ export function FoodFilters({
           )}
         </div>
 
-        <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-muted shrink-0 self-start">
-          {[
-            { value: 'all', label: 'All' },
-            { value: 'available', label: 'Available' },
-            { value: 'reserved', label: 'Reserved' },
-            { value: 'onDelivery', label: 'onDelivery' },
-            { value: 'delivered', label: 'Delivered' },
-          ].map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              onClick={() => onStatusChange(tab.value)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                statusFilter === tab.value
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        {!hideStatusFilter && onStatusChange && (
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-muted shrink-0 self-start">
+            {[
+              { value: 'all', label: 'All' },
+              { value: 'available', label: 'Available' },
+              { value: 'reserved', label: 'Reserved' },
+              { value: 'ready_for_pickup', label: 'Ready' },
+              { value: 'delivered', label: 'Delivered' },
+            ].map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => onStatusChange(tab.value)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  statusFilter === tab.value
+                    ? 'bg-background text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1">

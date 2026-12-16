@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import {
-  fetchFoodListings,
-  subscribeFoodListings,
-  updateFoodListingStatus,
   deleteFoodListing,
+  fetchFoodListings,
+  fetchListingsByDonor,
+  subscribeFoodListings,
+  subscribeListingsByDonor,
+  updateFoodListingStatus,
 } from '../services/foodService';
 
 export function useFoodListings() {
@@ -85,6 +87,78 @@ export function useFoodListings() {
     error,
     refresh: load,
     setStatus,
+    removeListing,
+  };
+}
+
+export function useDonorListings(explicitDonorId = null) {
+  const { user, profile, loading: authLoading } = useAuth();
+  const donorId = explicitDonorId || user?.uid || profile?.uid || null;
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const refresh = useCallback(async () => {
+    if (!donorId) {
+      setListings([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await fetchListingsByDonor(donorId);
+      setListings(data);
+    } catch (err) {
+      if (err?.code !== 'permission-denied') {
+        setError(err?.message || 'Unable to load your food listings');
+      }
+      setListings([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [donorId]);
+
+  useEffect(() => {
+    if (authLoading) return undefined;
+
+    if (!donorId) {
+      setListings([]);
+      setError(null);
+      setLoading(false);
+      return undefined;
+    }
+
+    setLoading(true);
+    const unsubscribe = subscribeListingsByDonor(
+      donorId,
+      (data) => {
+        setListings(data);
+        setError(null);
+        setLoading(false);
+      },
+      (err) => {
+        if (err?.code !== 'permission-denied') {
+          setError(err?.message || 'Unable to load your food listings');
+        }
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [donorId, authLoading]);
+
+  const removeListing = async (listingId) => {
+    await deleteFoodListing(listingId);
+    setListings((prev) => prev.filter((item) => item.id !== listingId));
+  };
+
+  return {
+    listings,
+    loading,
+    error,
+    refresh,
     removeListing,
   };
 }

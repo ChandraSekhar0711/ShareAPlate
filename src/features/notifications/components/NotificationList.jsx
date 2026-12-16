@@ -48,13 +48,14 @@ export function NotificationList() {
             item.eventType === 'receipt_confirmed' ||
             (item.type === 'reservation' &&
               (item.title?.toLowerCase().includes('new pickup request') ||
+                item.title?.toLowerCase().includes('new food request') ||
                 item.title?.toLowerCase().includes('claim request')));
           const targetHref =
-            typeof item.link === 'string' && /^\/[a-zA-Z0-9/_-]*$/.test(item.link)
+            typeof item.link === 'string' && /^\/(?!\/)[a-zA-Z0-9/_-]*$/.test(item.link)
               ? item.link
               : isDonorAction
                 ? ROUTES.MY_LISTINGS
-                : ROUTES.DASHBOARD;
+                : ROUTES.MY_CLAIMS;
 
           return (
             <div
@@ -90,7 +91,7 @@ export function NotificationList() {
                       <span>
                         {isDonorAction
                           ? 'Review Pickup Request in My Listings'
-                          : 'Track Pickup Status on Dashboard'}
+                          : 'Track Pickup in My Claims'}
                       </span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>

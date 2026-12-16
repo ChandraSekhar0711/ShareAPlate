@@ -15,8 +15,8 @@ const STEPS = [
     title: 'Neighbors discover meals by distance',
     description:
       'Geohash-indexed neighborhood discovery surfaces fresh food within walking or cycling distance without exposing private addresses.',
-    href: ROUTES.NEARBY,
-    action: 'Open nearby map',
+    href: ROUTES.FOOD,
+    action: 'Browse nearby food',
   },
   {
     number: '03',

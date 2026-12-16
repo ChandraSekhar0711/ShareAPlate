@@ -1,13 +1,21 @@
 'use client';
 
-import { MapPin, Clock, CheckCircle2, Utensils } from 'lucide-react';
+import { MapPin, Clock, CheckCircle2, Utensils, Eye } from 'lucide-react';
 import { ImageWithFallback } from '@/assets/ImageWithFallback';
 import { formatPickupWindow } from '@/lib/utils/dateUtils';
 import { getCategoryLabel, LISTING_STATUS } from '../constants/foodCategories';
 import { ClaimFoodButton } from '@/features/reservations/components/ClaimFoodButton';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 
-export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId }) {
+export function FoodCard({
+  listing,
+  distanceLabel,
+  selected = false,
+  onSelect,
+  onOpenDetails,
+  onClaimed,
+  donorId,
+}) {
   const { user, profile } = useAuth();
   const currentUserId = user?.uid || profile?.uid;
   const effectiveDonorId = donorId ?? listing?.donorId;
@@ -55,19 +63,30 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
       default:
         return {
           label: listing.status || 'Available',
-          className:
-            'bg-background/90 text-muted-foreground border-border',
+          className: 'bg-background/90 text-muted-foreground border-border',
         };
     }
   })();
 
+  const handleCardClick = () => {
+    if (onSelect) {
+      onSelect(listing);
+    } else if (onOpenDetails) {
+      onOpenDetails(listing);
+    }
+  };
+
   return (
     <article
-      onClick={() => onSelect && onSelect(listing)}
-      className="group rounded-xl border border-border bg-card shadow-xs overflow-hidden flex flex-col justify-between transition-all duration-200 hover:border-foreground/20 hover:shadow-sm cursor-pointer"
+      onClick={handleCardClick}
+      className={`group rounded-xl border bg-card shadow-xs overflow-hidden flex flex-col justify-between transition-all duration-200 cursor-pointer ${
+        selected
+          ? 'border-primary ring-2 ring-primary/25 shadow-sm'
+          : 'border-border hover:border-foreground/20 hover:shadow-sm'
+      }`}
     >
       <div>
-        <div className="relative h-48 bg-muted overflow-hidden border-b border-border">
+        <div className="relative h-44 bg-muted overflow-hidden border-b border-border">
           <ImageWithFallback
             src={listing.imageUrl || '/images/food-homemade-pasta.jpg'}
             alt={listing.title}
@@ -81,7 +100,7 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
               {statusMeta.label}
             </span>
             {distanceLabel && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border/80 bg-background/90 text-foreground text-[11px] font-medium tabular-nums backdrop-blur-xs">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border/80 bg-background/95 text-foreground text-[11px] font-medium tabular-nums backdrop-blur-xs">
                 <MapPin className="w-3 h-3 text-primary shrink-0" />
                 {distanceLabel}
               </span>
@@ -89,7 +108,7 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
           </div>
         </div>
 
-        <div className="p-5 space-y-2.5">
+        <div className="p-4 sm:p-5 space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span className="truncate">{getCategoryLabel(listing.category)}</span>
             <span className="inline-flex items-center gap-1 shrink-0 tabular-nums font-medium text-foreground/80">
@@ -114,7 +133,7 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
         </div>
       </div>
 
-      <div className="px-5 pb-5 pt-3.5 border-t border-border/80 space-y-3 bg-muted/20">
+      <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-3.5 border-t border-border/80 space-y-3 bg-muted/20">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5 min-w-0">
             <MapPin className="w-3.5 h-3.5 shrink-0 text-primary/80" />
@@ -126,7 +145,7 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
             <span className="truncate font-medium text-foreground">
               {listing.donorName}
@@ -139,11 +158,26 @@ export function FoodCard({ listing, distanceLabel, onSelect, onClaimed, donorId 
             )}
           </div>
 
-          <ClaimFoodButton
-            listing={listing}
-            onClaimed={onClaimed}
-            buttonDisabled={isDonor}
-          />
+          <div
+            className="flex items-center gap-2 shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {onOpenDetails && (
+              <button
+                type="button"
+                onClick={() => onOpenDetails(listing)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-border bg-background text-xs font-medium text-foreground hover:bg-muted transition-colors"
+              >
+                <Eye className="w-3.5 h-3.5 text-muted-foreground" />
+                <span>Details</span>
+              </button>
+            )}
+            <ClaimFoodButton
+              listing={listing}
+              onClaimed={onClaimed}
+              buttonDisabled={isDonor}
+            />
+          </div>
         </div>
       </div>
     </article>

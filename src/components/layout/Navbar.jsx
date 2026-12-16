@@ -6,13 +6,13 @@ import { usePathname } from 'next/navigation';
 import {
   Home,
   UtensilsCrossed,
-  MapPin,
   PlusCircle,
   Info,
   LogIn,
   LayoutDashboard,
   Sun,
   Moon,
+  ShoppingBag,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BrandMark } from '@/assets/icons/BrandMark';
@@ -45,12 +45,13 @@ export function Navbar() {
 
   const mobileNavItems = [
     { label: 'Home', href: ROUTES.HOME, icon: Home },
-    { label: 'Food', href: ROUTES.FOOD, icon: UtensilsCrossed },
-    { label: 'Nearby', href: ROUTES.NEARBY, icon: MapPin },
-    { label: 'Donate', href: ROUTES.DONATE, icon: PlusCircle },
-    { label: 'About', href: ROUTES.ABOUT, icon: Info },
+    { label: 'Browse', href: ROUTES.FOOD, icon: UtensilsCrossed },
     user
-      ? { label: 'Dashboard', href: ROUTES.DASHBOARD, icon: LayoutDashboard }
+      ? { label: 'Claims', href: ROUTES.MY_CLAIMS, icon: ShoppingBag }
+      : { label: 'About', href: ROUTES.ABOUT, icon: Info },
+    { label: 'Donate', href: ROUTES.DONATE, icon: PlusCircle },
+    user
+      ? { label: 'Overview', href: ROUTES.DASHBOARD, icon: LayoutDashboard }
       : { label: 'Sign In', href: ROUTES.LOGIN, icon: LogIn },
   ];
 
@@ -88,7 +89,7 @@ export function Navbar() {
           <div className="hidden md:flex items-center gap-3 shrink-0">
             <Button asChild size="sm" className="whitespace-nowrap shrink-0">
               <Link href={user ? ROUTES.DASHBOARD : ROUTES.LOGIN}>
-                {user ? 'Open Dashboard' : 'Sign In'}
+                {user ? 'Open Overview' : 'Sign In'}
               </Link>
             </Button>
           </div>
@@ -110,7 +111,7 @@ export function Navbar() {
         className="md:hidden fixed bottom-3 inset-x-3 z-50"
       >
         <div className="mx-auto max-w-md rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-xl px-1.5 py-1.5">
-          <div className="grid grid-cols-6 gap-0.5">
+          <div className="grid grid-cols-5 gap-0.5">
             {mobileNavItems.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;

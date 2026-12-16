@@ -47,6 +47,7 @@
     "geist": "^1.7.2",
     "input-otp": "^1.2.4",
     "js-cookie": "^3.0.5",
+    "leaflet": "^1.9.4",
     "lucide-react": "^0.395.0",
     "next": "14.2.35",
     "next-themes": "^0.3.0",

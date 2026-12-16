@@ -4,36 +4,42 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  LayoutDashboard,
-  UtensilsCrossed,
-  MapPin,
-  PlusCircle,
-  ClipboardList,
+  ArrowLeft,
   BarChart3,
   Bell,
-  User,
-  ShieldCheck,
-  Users,
-  Package,
+  ClipboardList,
   Flag,
-  Sun,
-  Moon,
-  LogOut,
+  LayoutDashboard,
   LogIn,
+  LogOut,
   Menu,
+  Moon,
+  Package,
+  PlusCircle,
+  ShieldCheck,
+  ShoppingBag,
+  Sun,
+  User,
+  Users,
+  UtensilsCrossed,
   X,
-  ArrowLeft,
 } from 'lucide-react';
 import { BrandMark } from '@/assets/icons/BrandMark';
-import { ADMIN_NAV_ITEMS, DASHBOARD_NAV_ITEMS, ROUTES } from '@/lib/constants/routes';
+import {
+  ADMIN_NAV_ITEMS,
+  DASHBOARD_NAV_ITEMS,
+  DASHBOARD_SECONDARY_NAV_ITEMS,
+  ROUTES,
+} from '@/lib/constants/routes';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useNotifications } from '@/features/notifications/hooks/useNotifications';
 import { getInitials } from '@/lib/utils';
 
 const ICON_MAP = {
   LayoutDashboard,
   UtensilsCrossed,
-  MapPin,
+  ShoppingBag,
   PlusCircle,
   ClipboardList,
   BarChart3,
@@ -49,6 +55,7 @@ export function Sidebar({ mode = 'dashboard' }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, profile, logout } = useAuth();
+  const { unreadCount } = useNotifications();
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -58,11 +65,41 @@ export function Sidebar({ mode = 'dashboard' }) {
   }, []);
 
   const navItems = mode === 'admin' ? ADMIN_NAV_ITEMS : DASHBOARD_NAV_ITEMS;
+  const secondaryItems = mode === 'admin' ? [] : DASHBOARD_SECONDARY_NAV_ITEMS;
   const isDark = mounted && resolvedTheme === 'dark';
 
   const handleLogout = async () => {
     await logout();
     router.push(ROUTES.HOME);
+  };
+
+  const renderNavLink = (item) => {
+    const Icon = ICON_MAP[item.icon] || LayoutDashboard;
+    const active = pathname === item.href;
+    const isNotifications = item.href === ROUTES.NOTIFICATIONS;
+
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        onClick={() => setMobileOpen(false)}
+        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
+          active
+            ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+            : 'text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/60'
+        }`}
+      >
+        <span className="flex items-center gap-3 min-w-0">
+          <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-primary' : ''}`} />
+          <span className="truncate">{item.label}</span>
+        </span>
+        {isNotifications && unreadCount > 0 && (
+          <span className="text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded bg-primary/15 text-primary shrink-0">
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
+      </Link>
+    );
   };
 
   const renderNavContent = () => (
@@ -89,25 +126,16 @@ export function Sidebar({ mode = 'dashboard' }) {
         <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">
           {mode === 'admin' ? 'Admin Moderation' : 'Community Workspace'}
         </p>
-        {navItems.map((item) => {
-          const Icon = ICON_MAP[item.icon] || LayoutDashboard;
-          const active = pathname === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
-                active
-                  ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                  : 'text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/60'
-              }`}
-            >
-              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-primary' : ''}`} />
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        })}
+        {navItems.map(renderNavLink)}
+
+        {secondaryItems.length > 0 && (
+          <div className="pt-4 mt-4 border-t border-sidebar-border space-y-1">
+            <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">
+              More
+            </p>
+            {secondaryItems.map(renderNavLink)}
+          </div>
+        )}
 
         <div className="pt-4 mt-4 border-t border-sidebar-border space-y-1">
           {mode === 'admin' ? (
@@ -211,6 +239,54 @@ export function Sidebar({ mode = 'dashboard' }) {
             {renderNavContent()}
           </aside>
         </div>
+      )}
+
+      {/* Mobile bottom workspace navigation bar for the 5 core sections */}
+      {mode === 'dashboard' && (
+        <nav
+          aria-label="Mobile workspace navigation"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-background/95 backdrop-blur-md px-1 py-1.5"
+        >
+          <div className="grid grid-cols-5 gap-0.5 max-w-lg mx-auto">
+            {DASHBOARD_NAV_ITEMS.map((item) => {
+              const Icon = ICON_MAP[item.icon] || LayoutDashboard;
+              const active = pathname === item.href;
+              const isNotifications = item.href === ROUTES.NOTIFICATIONS;
+              const shortLabel =
+                item.href === ROUTES.FOOD
+                  ? 'Browse'
+                  : item.href === ROUTES.MY_CLAIMS
+                    ? 'Claims'
+                    : item.href === ROUTES.MY_LISTINGS
+                      ? 'Listings'
+                      : item.href === ROUTES.NOTIFICATIONS
+                        ? 'Alerts'
+                        : item.label;
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`relative flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-lg transition-colors ${
+                    active
+                      ? 'bg-primary/12 text-primary font-semibold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <div className="relative">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {isNotifications && unreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-primary" />
+                    )}
+                  </div>
+                  <span className="text-[11px] leading-none truncate max-w-full">
+                    {shortLabel}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
       )}
 
       <aside className="hidden lg:block w-64 shrink-0 border-r border-sidebar-border h-screen sticky top-0">

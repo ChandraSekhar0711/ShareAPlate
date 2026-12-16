@@ -1,30 +1,52 @@
 'use client';
 
-import { useMemo } from 'react';
-import { useFoodListings } from '@/features/food-listings/hooks/useFoodListings';
-import { calculateDistanceMiles } from '../utils/distanceCalculator';
+import { useCallback, useEffect, useState } from 'react';
+import { fetchNearbyAvailableListings } from '@/features/food-listings/services/foodService';
 
-export function useNearbyFood(userLocation, maxRadiusMiles = 5) {
-  const { listings, loading, error, refresh, setStatus } = useFoodListings();
+export function useNearbyFood(userLocation, maxRadiusKm = 7) {
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const nearbyListings = useMemo(() => {
-    return listings
-      .map((item) => {
-        const distanceMiles = calculateDistanceMiles(userLocation, item.coordinates);
-        return {
-          ...item,
-          distanceMiles: distanceMiles ?? 0.6,
-        };
-      })
-      .filter((item) => item.distanceMiles <= maxRadiusMiles)
-      .sort((a, b) => a.distanceMiles - b.distanceMiles);
-  }, [listings, userLocation, maxRadiusMiles]);
+  const lat = userLocation?.lat;
+  const lng = userLocation?.lng;
+  const hasLocation =
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    !Number.isNaN(lat) &&
+    !Number.isNaN(lng);
+
+  const load = useCallback(async () => {
+    if (!hasLocation) {
+      setListings([]);
+      setLoading(false);
+      setError('');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    try {
+      const results = await fetchNearbyAvailableListings({ lat, lng }, maxRadiusKm);
+      setListings(results);
+    } catch (err) {
+      console.warn('Error fetching nearby food listings:', err?.message || err);
+      setError('Unable to load nearby food listings right now.');
+    } finally {
+      setLoading(false);
+    }
+  }, [hasLocation, lat, lng, maxRadiusKm]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   return {
-    listings: nearbyListings,
+    listings,
     loading,
     error,
-    refresh,
-    setStatus,
+    refresh: load,
+    needsLocation: !hasLocation,
+    radiusKm: maxRadiusKm,
   };
 }

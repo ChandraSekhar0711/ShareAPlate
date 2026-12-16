@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { FieldValue } from 'firebase-admin/firestore';
 import {
   getAdminAuth,
   getAdminDb,
@@ -21,12 +22,36 @@ const sendPushSchema = z.object({
     .optional(),
   listingId: z.string().trim().max(128).optional().nullable(),
   reservationId: z.string().trim().max(128).optional().nullable(),
+  eventType: z.string().trim().max(64).optional().nullable(),
+  eventKey: z.string().trim().max(160).optional().nullable(),
 });
 
 const STALE_TOKEN_ERRORS = new Set([
   'messaging/registration-token-not-registered',
   'messaging/invalid-registration-token',
+  'messaging/mismatched-sender-id',
 ]);
+
+const recentEventDispatches = new Map();
+
+function markMemoryDispatched(key) {
+  const now = Date.now();
+  for (const [k, ts] of recentEventDispatches.entries()) {
+    if (now - ts > 10 * 60 * 1000) {
+      recentEventDispatches.delete(k);
+    }
+  }
+  if (recentEventDispatches.has(key)) return false;
+  recentEventDispatches.set(key, now);
+  return true;
+}
+
+function buildDeterministicNotificationId(eventKey, userId) {
+  const raw = `${eventKey}_${userId}`
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 120);
+  return `evt_${raw}`;
+}
 
 function extractBearerToken(request) {
   const header = request.headers.get('authorization') || '';
@@ -120,7 +145,16 @@ export async function POST(request) {
     );
   }
 
-  const { targetUserId, title, message, link, listingId, reservationId } = parsed.data;
+  const {
+    targetUserId,
+    title,
+    message,
+    link,
+    listingId,
+    reservationId,
+    eventType,
+    eventKey,
+  } = parsed.data;
 
   let authorized = false;
   try {
@@ -147,6 +181,48 @@ export async function POST(request) {
       { error: 'You are not authorized to notify this user for the specified item.' },
       { status: 403 }
     );
+  }
+
+  // Deduplicate push dispatches when an eventKey is supplied
+  if (eventKey) {
+    const dedupeKey = `${eventKey}:${targetUserId}`;
+    if (!markMemoryDispatched(dedupeKey)) {
+      return NextResponse.json({
+        sent: false,
+        configured: true,
+        deduplicated: true,
+        deliveredCount: 0,
+      });
+    }
+
+    const notifId = buildDeterministicNotificationId(eventKey, targetUserId);
+    const notifRef = db.collection('notifications').doc(notifId);
+    try {
+      const alreadyDispatched = await db.runTransaction(async (tx) => {
+        const snap = await tx.get(notifRef);
+        if (snap.exists && snap.data()?.pushDispatched) {
+          return true;
+        }
+        if (snap.exists) {
+          tx.update(notifRef, {
+            pushDispatched: true,
+            pushDispatchedAt: FieldValue.serverTimestamp(),
+          });
+        }
+        return false;
+      });
+
+      if (alreadyDispatched) {
+        return NextResponse.json({
+          sent: false,
+          configured: true,
+          deduplicated: true,
+          deliveredCount: 0,
+        });
+      }
+    } catch {
+      // Proceed with best-effort delivery if notification doc check fails
+    }
   }
 
   let tokenSnap;
@@ -189,26 +265,26 @@ export async function POST(request) {
   }
 
   const safeLink = link || '/notifications';
+  const notificationTag = `shareaplate-${eventKey || reservationId || listingId || 'update'}`;
 
   let multicastResponse;
   try {
     multicastResponse = await messaging.sendEachForMulticast({
       tokens: tokenDocs.map((entry) => entry.token),
-      notification: {
-        title,
-        body: message,
-      },
       data: {
+        title: String(title),
+        body: String(message),
         link: safeLink,
-        ...(listingId ? { listingId } : {}),
-        ...(reservationId ? { reservationId } : {}),
+        tag: notificationTag,
+        ...(eventType ? { eventType: String(eventType) } : {}),
+        ...(eventKey ? { eventKey: String(eventKey) } : {}),
+        ...(listingId ? { listingId: String(listingId) } : {}),
+        ...(reservationId ? { reservationId: String(reservationId) } : {}),
       },
       webpush: {
-        notification: {
-          title,
-          body: message,
-          icon: '/icons/plate-mark.svg',
-          badge: '/icons/plate-mark.svg',
+        headers: {
+          Urgency: 'high',
+          TTL: '86400',
         },
         fcmOptions: {
           link: safeLink,

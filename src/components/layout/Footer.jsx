@@ -25,12 +25,12 @@ export function Footer() {
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li>
                 <Link href={ROUTES.FOOD} className="hover:text-foreground transition-colors">
-                  Browse Food Listings
+                  Browse Nearby Food
                 </Link>
               </li>
               <li>
-                <Link href={ROUTES.NEARBY} className="hover:text-foreground transition-colors">
-                  Nearby Discovery Map
+                <Link href={ROUTES.MY_CLAIMS} className="hover:text-foreground transition-colors">
+                  My Claimed Pickups
                 </Link>
               </li>
               <li>
