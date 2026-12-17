@@ -11,16 +11,18 @@ import { DIETARY_TAGS, FOOD_CATEGORIES } from '../constants/foodCategories';
 import { useCreateListing } from '../hooks/useCreateListing';
 import { FoodImageUpload } from './FoodImageUpload';
 import { LocationPicker } from '@/features/discovery/components/LocationPicker';
-import { DEFAULT_LOCATION } from '@/features/discovery/services/locationService';
+import { isValidPickupCoordinates } from '../schemas/foodSchema';
+import {
+  normalizeBestBeforeIso,
+  toDatetimeLocalValue,
+} from '../utils/listingExpiry';
 import { ROUTES } from '@/lib/constants/routes';
 
 export function FoodForm() {
   const router = useRouter();
   const { submitListing, submitting, error } = useCreateListing();
 
-  const defaultBestBefore = new Date(Date.now() + 8 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 16);
+  const defaultBestBefore = toDatetimeLocalValue(Date.now() + 8 * 60 * 60 * 1000);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -31,12 +33,16 @@ export function FoodForm() {
     bestBefore: defaultBestBefore,
     pickupAddress: '',
     pickupInstructions: '',
-    neighborhood: DEFAULT_LOCATION.name || '',
+    neighborhood: '',
     contactInfo: '',
     dietaryTags: [],
     imageUrl: '',
-    coordinates: { lat: DEFAULT_LOCATION.lat || 0, lng: DEFAULT_LOCATION.lng || 0 },
+    coordinates: null,
   });
+
+  const hasValidLocation =
+    isValidPickupCoordinates(formData.coordinates) &&
+    Boolean(String(formData.neighborhood || '').trim());
 
   const updateField = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -61,7 +67,18 @@ export function FoodForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const result = await submitListing(formData);
+    if (!hasValidLocation) {
+      toast.error(
+        'Please select a valid pickup location using GPS or neighborhood search before publishing.'
+      );
+      return;
+    }
+    const normalizedBestBefore =
+      normalizeBestBeforeIso(formData.bestBefore) || formData.bestBefore;
+    const result = await submitListing({
+      ...formData,
+      bestBefore: normalizedBestBefore,
+    });
     if (result.success) {
       toast.success('Meal listing published to your neighborhood feed.');
       router.push(ROUTES.MY_LISTINGS);
@@ -195,8 +212,8 @@ export function FoodForm() {
       <LocationPicker
         value={{
           name: formData.neighborhood,
-          lat: formData.coordinates.lat,
-          lng: formData.coordinates.lng,
+          lat: formData.coordinates?.lat,
+          lng: formData.coordinates?.lng,
         }}
         onChange={handleLocationChange}
       />
@@ -241,11 +258,17 @@ export function FoodForm() {
         </p>
       )}
 
+      {!hasValidLocation && (
+        <p className="text-xs text-amber-700 dark:text-amber-300">
+          Select a valid pickup location above using GPS or neighborhood search to enable publishing.
+        </p>
+      )}
+
       <div className="flex items-center justify-end gap-3 pt-2">
         <Button type="button" variant="outline" onClick={() => router.back()}>
           Cancel
         </Button>
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" disabled={submitting || !hasValidLocation}>
           {submitting ? 'Publishing Listing...' : 'Publish Food Donation'}
         </Button>
       </div>

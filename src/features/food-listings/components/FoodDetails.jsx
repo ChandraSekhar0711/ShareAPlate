@@ -12,6 +12,7 @@ import {
   LISTING_STATUS,
   RESERVATION_STATUS,
 } from '../constants/foodCategories';
+import { isListingExpired } from '../utils/listingExpiry';
 import { ClaimFoodButton } from '@/features/reservations/components/ClaimFoodButton';
 import { useReservations } from '@/features/reservations/hooks/useReservations';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -48,6 +49,9 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
             activeUserReservation.status === RESERVATION_STATUS.PICKED_UP ||
             activeUserReservation.status === RESERVATION_STATUS.COMPLETED)))
   );
+
+  const expired = isListingExpired(listing);
+  const effectiveStatus = expired ? LISTING_STATUS.EXPIRED : listing.status;
 
   const canSeePrivatePickupDetails = isDonor || isAcceptedClaimant;
   const revealedAddress =
@@ -89,7 +93,7 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
         <div className="p-6 space-y-5">
           <div className="space-y-1.5">
             <p className="text-xs text-muted-foreground">
-              {getCategoryLabel(listing.category)} · {getListingStatusLabel(listing.status)} · Posted {formatRelativeTime(listing.createdAt)}
+              {getCategoryLabel(listing.category)} · {getListingStatusLabel(effectiveStatus)} · Posted {formatRelativeTime(listing.createdAt)}
             </p>
             <h2 className="font-display text-2xl font-semibold text-foreground">
               {listing.title}
@@ -125,7 +129,9 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
             <div className="flex items-start gap-2.5">
               <Clock className="w-4 h-4 text-primary shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium text-foreground">Best Before</p>
+                <p className="font-medium text-foreground">
+                  {expired ? 'Expired On' : 'Best Before'}
+                </p>
                 <p className="text-xs text-muted-foreground tabular-nums">
                   {formatPickupWindow(listing.bestBefore)}
                 </p>

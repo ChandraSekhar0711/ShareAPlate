@@ -12,6 +12,7 @@ import {
   query,
   serverTimestamp,
   startAt,
+  Timestamp,
   updateDoc,
   where,
 } from 'firebase/firestore';
@@ -22,10 +23,19 @@ import {
 } from '@/features/discovery/services/geohashService';
 import { calculateDistanceKm } from '@/features/discovery/utils/distanceCalculator';
 import {
+  clampSearchRadiusKm,
+  DEFAULT_SEARCH_RADIUS_KM,
+} from '@/features/discovery/constants/discoveryConfig';
+import {
   canTransitionListingStatus,
   getListingStatusLabel,
   LISTING_STATUS,
 } from '../constants/foodCategories';
+import { isValidPickupCoordinates } from '../schemas/foodSchema';
+import {
+  normalizeBestBeforeIso,
+  parseBestBeforeMs,
+} from '../utils/listingExpiry';
 
 function toIsoDate(value) {
   if (!value) return new Date().toISOString();
@@ -58,35 +68,81 @@ export async function fetchFoodListings() {
   return sortByNewest(snap.docs.map(normalizeListingDoc));
 }
 
-export async function fetchNearbyAvailableListings(userLocation, radiusKm = 7) {
+function isListingActiveForDiscovery(listing, nowMs = Date.now()) {
+  if (!listing || listing.status !== LISTING_STATUS.AVAILABLE) return false;
+  if (listing.activeReservationId || listing.claimedById) return false;
+
+  const bestBeforeMs = parseBestBeforeMs(
+    listing.bestBefore ?? listing.bestBeforeTimestamp
+  );
+  if (bestBeforeMs === null) {
+    console.warn(
+      '[Discovery] Skipping listing with missing or invalid bestBefore:',
+      listing.id,
+      listing.bestBefore ?? null
+    );
+    return false;
+  }
+
+  return bestBeforeMs > nowMs;
+}
+
+export async function fetchNearbyAvailableListings(
+  userLocation,
+  radiusKm = DEFAULT_SEARCH_RADIUS_KM
+) {
   if (
     !userLocation ||
     typeof userLocation.lat !== 'number' ||
-    typeof userLocation.lng !== 'number'
+    typeof userLocation.lng !== 'number' ||
+    Number.isNaN(userLocation.lat) ||
+    Number.isNaN(userLocation.lng)
   ) {
     return [];
   }
 
+  const effectiveRadiusKm = clampSearchRadiusKm(radiusKm);
   const prefixes = getGeohashSearchPrefixes(
     userLocation.lat,
     userLocation.lng,
-    radiusKm
+    effectiveRadiusKm
   );
   if (!prefixes.length) return [];
 
-  const snapshots = await Promise.all(
-    prefixes.map((prefix) =>
-      getDocs(
-        query(
-          collection(db, COLLECTIONS.FOOD_LISTINGS),
+  const runGeohashRangeQuery = (prefix, withStatusFilter) => {
+    const constraints = withStatusFilter
+      ? [
+          where('status', '==', LISTING_STATUS.AVAILABLE),
           orderBy('geohash'),
           startAt(prefix),
           endAt(`${prefix}\uf8ff`),
-          limit(80)
-        )
-      )
-    )
-  );
+          limit(80),
+        ]
+      : [
+          orderBy('geohash'),
+          startAt(prefix),
+          endAt(`${prefix}\uf8ff`),
+          limit(80),
+        ];
+    return getDocs(query(collection(db, COLLECTIONS.FOOD_LISTINGS), ...constraints));
+  };
+
+  let snapshots;
+  try {
+    snapshots = await Promise.all(
+      prefixes.map((prefix) => runGeohashRangeQuery(prefix, true))
+    );
+  } catch (err) {
+    const msg = String(err?.message || '');
+    const isMissingIndex =
+      err?.code === 'failed-precondition' || msg.includes('requires an index');
+    if (!isMissingIndex) {
+      throw err;
+    }
+    snapshots = await Promise.all(
+      prefixes.map((prefix) => runGeohashRangeQuery(prefix, false))
+    );
+  }
 
   const deduped = new Map();
   snapshots.forEach((snap) => {
@@ -97,20 +153,25 @@ export async function fetchNearbyAvailableListings(userLocation, radiusKm = 7) {
     });
   });
 
+  const nowMs = Date.now();
   const nearby = [];
   deduped.forEach((listing) => {
-    if (listing.status !== LISTING_STATUS.AVAILABLE) return;
+    if (!isListingActiveForDiscovery(listing, nowMs)) return;
+
     const coords = listing.coordinates;
     if (
       !coords ||
       typeof coords.lat !== 'number' ||
-      typeof coords.lng !== 'number'
+      typeof coords.lng !== 'number' ||
+      Number.isNaN(coords.lat) ||
+      Number.isNaN(coords.lng) ||
+      (coords.lat === 0 && coords.lng === 0)
     ) {
       return;
     }
 
     const distanceKm = calculateDistanceKm(userLocation, coords);
-    if (distanceKm === null || distanceKm > radiusKm) return;
+    if (distanceKm === null || distanceKm > effectiveRadiusKm) return;
 
     nearby.push({
       ...listing,
@@ -210,13 +271,27 @@ export async function createFoodListing(payload, currentUser) {
     throw new Error('You must be signed in to post a food listing.');
   }
 
+  const rawLat = payload.coordinates?.lat;
+  const rawLng = payload.coordinates?.lng;
   const coords = {
-    lat: Number(payload.coordinates?.lat) || 0,
-    lng: Number(payload.coordinates?.lng) || 0,
+    lat: typeof rawLat === 'number' ? rawLat : Number(rawLat),
+    lng: typeof rawLng === 'number' ? rawLng : Number(rawLng),
   };
+
+  if (!isValidPickupCoordinates(coords)) {
+    throw new Error(
+      'Valid pickup coordinates are required. Please select your pickup location using GPS or neighborhood search.'
+    );
+  }
   const servings = Number(payload.servings) || 1;
   const weightLbs =
     Number(payload.weightLbs) || Math.max(1, Math.round(servings * 0.75 * 10) / 10);
+
+  const bestBeforeIso = normalizeBestBeforeIso(payload.bestBefore);
+  if (!bestBeforeIso || new Date(bestBeforeIso).getTime() <= Date.now()) {
+    throw new Error('Best-before date and time must be a valid future timestamp.');
+  }
+  const bestBeforeTimestamp = Timestamp.fromDate(new Date(bestBeforeIso));
 
   const firestoreRecord = {
     title: String(payload.title || '').trim(),
@@ -224,7 +299,8 @@ export async function createFoodListing(payload, currentUser) {
     category: String(payload.category || 'prepared-meals'),
     servings,
     weightLbs,
-    bestBefore: payload.bestBefore || new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
+    bestBefore: bestBeforeIso,
+    bestBeforeTimestamp,
     pickupAddress: String(payload.pickupAddress || '').trim(),
     pickupInstructions: String(payload.pickupInstructions || '').trim(),
     neighborhood: String(payload.neighborhood || '').trim(),

@@ -39,7 +39,11 @@ service cloud.firestore {
         && data.neighborhood is string && data.neighborhood.size() <= 120
         && data.coordinates is map
         && data.coordinates.lat is number && data.coordinates.lng is number
+        && data.coordinates.lat >= -90 && data.coordinates.lat <= 90
+        && data.coordinates.lng >= -180 && data.coordinates.lng <= 180
+        && !(data.coordinates.lat == 0 && data.coordinates.lng == 0)
         && data.geohash is string && data.geohash.size() == 7
+        && (!('bestBeforeTimestamp' in data) || data.bestBeforeTimestamp is timestamp)
         && data.dietaryTags is list && data.dietaryTags.size() <= 12
         && data.imageUrl is string && data.imageUrl.size() <= 2048
         && data.status in [
@@ -110,8 +114,9 @@ service cloud.firestore {
       return prev.donorId != request.auth.uid
         && allowedKeys
         && (
-          // Claiming an available listing atomically
+          // Claiming an available listing atomically (must not be expired)
           (prev.status == 'available'
+            && (!('bestBeforeTimestamp' in prev) || (prev.bestBeforeTimestamp is timestamp && request.time < prev.bestBeforeTimestamp))
             && next.status == 'reserved'
             && next.claimedById == request.auth.uid
             && next.activeReservationId is string && next.activeReservationId.size() >= 1)

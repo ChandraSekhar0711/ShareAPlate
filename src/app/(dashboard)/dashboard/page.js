@@ -27,6 +27,7 @@ import { fetchListingsByIds } from '@/features/food-listings/services/foodServic
 import { useReservations } from '@/features/reservations/hooks/useReservations';
 import { isReservationExpired } from '@/features/reservations/services/reservationService';
 import { useImpactMetrics } from '@/features/impact/hooks/useImpactMetrics';
+import { DEFAULT_SEARCH_RADIUS_KM } from '@/features/discovery/constants/discoveryConfig';
 import { useUserLocation } from '@/features/discovery/hooks/useUserLocation';
 import { useNearbyFood } from '@/features/discovery/hooks/useNearbyFood';
 import { formatDistanceKm } from '@/features/discovery/utils/distanceCalculator';
@@ -40,6 +41,7 @@ import {
   LISTING_STATUS,
   RESERVATION_STATUS,
 } from '@/features/food-listings/constants/foodCategories';
+import { isListingExpired } from '@/features/food-listings/utils/listingExpiry';
 import { ImpactCards } from '@/features/impact/components/ImpactCards';
 import { FoodCard } from '@/features/food-listings/components/FoodCard';
 import { FoodDetails } from '@/features/food-listings/components/FoodDetails';
@@ -79,13 +81,13 @@ export default function DashboardOverviewPage() {
     detectLocation,
     locating,
     permissionState,
-  } = useUserLocation({ autoDetect: true });
+  } = useUserLocation({ autoDetect: true, autoRefresh: true });
   const {
     listings: nearbyListings,
     loading: nearbyLoading,
     refresh: refreshNearby,
     needsLocation,
-  } = useNearbyFood(location, 7);
+  } = useNearbyFood(location, DEFAULT_SEARCH_RADIUS_KM);
   const { notifications, loading: notificationsLoading } = useNotifications();
 
   const [latestClaimListing, setLatestClaimListing] = useState(null);
@@ -187,7 +189,7 @@ export default function DashboardOverviewPage() {
     [incomingRequestsSummary]
   );
 
-  // D. Nearby food preview (top 3 within 7 km)
+  // D. Nearby food preview (top 3 within default 5 km radius)
   const nearbyPreview = useMemo(() => nearbyListings.slice(0, 3), [nearbyListings]);
 
   // F. Recent activity feed (compact, up to 4 important events from notifications)
@@ -291,13 +293,18 @@ export default function DashboardOverviewPage() {
                     {latestListing.title}
                   </h3>
                   <div className="pt-0.5">
-                    {latestListing.status === LISTING_STATUS.AVAILABLE ? (
+                    {latestListing.status === LISTING_STATUS.AVAILABLE &&
+                    !isListingExpired(latestListing) ? (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                         {getListingStatusLabel(latestListing.status)}
                       </span>
                     ) : (
                       <ReservationStatus
-                        status={latestListing.status}
+                        status={
+                          isListingExpired(latestListing)
+                            ? LISTING_STATUS.EXPIRED
+                            : latestListing.status
+                        }
                         perspective="donor"
                       />
                     )}
@@ -307,7 +314,8 @@ export default function DashboardOverviewPage() {
 
               <div className="pt-2.5 border-t border-border/70 flex items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground truncate">
-                  {latestListing.neighborhood || 'Neighborhood'} · Best before{' '}
+                  {latestListing.neighborhood || 'Neighborhood'} ·{' '}
+                  {isListingExpired(latestListing) ? 'Expired' : 'Best before'}{' '}
                   {formatPickupWindow(latestListing.bestBefore)}
                 </span>
                 <Link
@@ -429,7 +437,7 @@ export default function DashboardOverviewPage() {
         </div>
       </section>
 
-      {/* D. Nearby Food Preview (within 7 km) */}
+      {/* D. Nearby Food Preview (within default 5 km radius) */}
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -438,12 +446,12 @@ export default function DashboardOverviewPage() {
             </span>
             <div>
               <h2 className="text-base font-semibold text-foreground leading-snug">
-                Nearby Food Within 7 km
+                Nearby Food Within {DEFAULT_SEARCH_RADIUS_KM} km
               </h2>
               <p className="text-xs text-muted-foreground">
                 {location?.name
                   ? `Available meals near ${location.name}`
-                  : 'Enable location to preview available food within 7 km'}
+                  : `Enable location to preview available food within ${DEFAULT_SEARCH_RADIUS_KM} km`}
               </p>
             </div>
           </div>
@@ -452,7 +460,7 @@ export default function DashboardOverviewPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={detectLocation}
+              onClick={() => detectLocation()}
               disabled={locating}
             >
               <Crosshair className="w-3.5 h-3.5 mr-1.5" />
@@ -469,7 +477,7 @@ export default function DashboardOverviewPage() {
         </div>
 
         {locating && needsLocation ? (
-          <Loading label="Detecting nearby food within 7 km" rows={1} />
+          <Loading label={`Detecting nearby food within ${DEFAULT_SEARCH_RADIUS_KM} km`} rows={1} />
         ) : needsLocation ? (
           <EmptyState
             compact
@@ -479,7 +487,7 @@ export default function DashboardOverviewPage() {
                 ? 'Location permission is blocked'
                 : 'Enable location to see nearby meals'
             }
-            description="Allow browser location access or open Browse Food to search by neighborhood within 7 km."
+            description={`Allow browser location access or open Browse Food to check meals within ${DEFAULT_SEARCH_RADIUS_KM}–7 km.`}
             actionLabel="Open Browse Food"
             actionHref={ROUTES.FOOD}
           />
@@ -489,8 +497,8 @@ export default function DashboardOverviewPage() {
           <EmptyState
             compact
             icon={UtensilsCrossed}
-            title="No available food within 7 km right now"
-            description="Open Browse Food to search another neighborhood or check back soon."
+            title={`No available food within ${DEFAULT_SEARCH_RADIUS_KM} km right now`}
+            description="Open Browse Food to expand up to 7 km or check back soon."
             actionLabel="Open Browse Food"
             actionHref={ROUTES.FOOD}
           />

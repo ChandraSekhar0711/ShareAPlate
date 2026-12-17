@@ -20,6 +20,7 @@ import {
   RESERVATION_EXPIRY_MINUTES,
   RESERVATION_STATUS,
 } from '@/features/food-listings/constants/foodCategories';
+import { parseBestBeforeMs } from '@/features/food-listings/utils/listingExpiry';
 import { createNotification } from '@/features/notifications/services/notificationService';
 
 function toIsoTimestamp(value) {
@@ -184,6 +185,47 @@ export function subscribeDonorReservations(userId, onData, onError) {
   );
 }
 
+export function assertListingClaimableInTx(liveListing, listingId, claimantUid, nowMs = Date.now()) {
+  if (!liveListing) {
+    throw new Error('This food listing no longer exists.');
+  }
+  if (liveListing.donorId === claimantUid) {
+    throw new Error('You cannot claim your own food listing.');
+  }
+  if (liveListing.status === LISTING_STATUS.EXPIRED) {
+    throw new Error('This food listing has expired and can no longer be claimed.');
+  }
+  if (
+    liveListing.status !== LISTING_STATUS.AVAILABLE ||
+    liveListing.activeReservationId ||
+    liveListing.claimedById
+  ) {
+    throw new Error(
+      'This food listing has already been claimed by another neighbor.'
+    );
+  }
+  if (!canTransitionListingStatus(liveListing.status, LISTING_STATUS.RESERVED)) {
+    throw new Error('This listing is not currently open for pickup requests.');
+  }
+
+  const bestBeforeMs = parseBestBeforeMs(
+    liveListing.bestBefore ?? liveListing.bestBeforeTimestamp
+  );
+  if (bestBeforeMs === null) {
+    console.warn(
+      '[Claim] Listing has missing or invalid bestBefore:',
+      listingId,
+      liveListing.bestBefore ?? null
+    );
+    throw new Error(
+      'This food listing does not have a valid expiry time and cannot be claimed.'
+    );
+  }
+  if (bestBeforeMs <= nowMs) {
+    throw new Error('This food listing has expired and can no longer be claimed.');
+  }
+}
+
 /**
  * Step 1 – Atomic Food Claiming:
  * Runs a Firestore transaction so concurrent users cannot claim the same listing.
@@ -224,19 +266,7 @@ export async function claimFoodListing(listing, user, claimantProfile = null) {
     }
 
     const liveListing = listingSnap.data();
-    if (liveListing.donorId === user.uid) {
-      throw new Error('You cannot claim your own food listing.');
-    }
-
-    if (liveListing.status !== LISTING_STATUS.AVAILABLE) {
-      throw new Error(
-        'This food listing has already been claimed by another neighbor.'
-      );
-    }
-
-    if (!canTransitionListingStatus(liveListing.status, LISTING_STATUS.RESERVED)) {
-      throw new Error('This listing is not currently open for pickup requests.');
-    }
+    assertListingClaimableInTx(liveListing, listing.id, user.uid);
 
     const donorId = String(liveListing.donorId || listing.donorId || '');
     const donorName = String(

@@ -11,7 +11,7 @@ import {
 export { getPublicPushConfig, isFirebaseAdminConfigured };
 
 const ADMIN_APP_NAME = 'shareaplate-admin';
-let cachedDb = null;
+const GLOBAL_DB_KEY = '__shareaplate_admin_firestore_db';
 
 export function getAdminApp() {
   const existing = getApps().find((a) => a.name === ADMIN_APP_NAME);
@@ -52,15 +52,20 @@ export function getAdminAuth() {
 export function getAdminDb() {
   const app = getAdminApp();
   if (!app) return null;
-  if (cachedDb) return cachedDb;
+
+  if (globalThis[GLOBAL_DB_KEY]) {
+    return globalThis[GLOBAL_DB_KEY];
+  }
 
   try {
     // Use HTTPS REST transport to avoid gRPC HTTP/2 metadata auth drops (code 16 UNAUTHENTICATED)
-    cachedDb = initializeFirestore(app, { preferRest: true });
-    return cachedDb;
+    const db = initializeFirestore(app, { preferRest: true });
+    globalThis[GLOBAL_DB_KEY] = db;
+    return db;
   } catch {
-    cachedDb = getFirestore(app);
-    return cachedDb;
+    const db = getFirestore(app);
+    globalThis[GLOBAL_DB_KEY] = db;
+    return db;
   }
 }
 

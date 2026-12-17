@@ -12,6 +12,14 @@
       "collectionGroup": "food_listings",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "geohash", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "food_listings",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "geohash", "order": "ASCENDING" },
         { "fieldPath": "bestBefore", "order": "ASCENDING" }
       ]

@@ -10,7 +10,14 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
-import { formatDistanceKm } from '../utils/distanceCalculator';
+import {
+  clampSearchRadiusKm,
+  DEFAULT_SEARCH_RADIUS_KM,
+} from '../constants/discoveryConfig';
+import {
+  calculateDistanceKm,
+  formatDistanceKm,
+} from '../utils/distanceCalculator';
 
 function escapeHtml(str) {
   return String(str || '')
@@ -24,7 +31,9 @@ function escapeHtml(str) {
 function buildMarkerIcon(L, listing, isSelected) {
   const servings = Number(listing?.servings) || 1;
   const bg = isSelected ? '#b45309' : '#2e7d52';
-  const ring = isSelected ? '0 0 0 5px rgba(180, 83, 9, 0.28)' : '0 2px 6px rgba(15, 23, 42, 0.28)';
+  const ring = isSelected
+    ? '0 0 0 5px rgba(180, 83, 9, 0.28)'
+    : '0 2px 6px rgba(15, 23, 42, 0.28)';
   const scale = isSelected ? 'transform: scale(1.14);' : '';
 
   return L.divIcon({
@@ -60,10 +69,10 @@ function buildUserLocationIcon(L) {
     className: 'shareaplate-user-pin',
     html: `
       <div style="
-        width:22px;
-        height:22px;
+        width:24px;
+        height:24px;
         border-radius:9999px;
-        background:rgba(16, 185, 129, 0.22);
+        background:rgba(16, 185, 129, 0.24);
         display:flex;
         align-items:center;
         justify-content:center;
@@ -78,21 +87,22 @@ function buildUserLocationIcon(L) {
         "></div>
       </div>
     `,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
   });
 }
 
 export function FoodMap({
   center,
   listings = [],
-  radiusKm = 7,
+  radiusKm = DEFAULT_SEARCH_RADIUS_KM,
   selectedListing,
   onSelectListing,
   onOpenDetails,
-  onSelectCenter,
   className = '',
 }) {
+  const effectiveRadiusKm = clampSearchRadiusKm(radiusKm);
+
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const leafletRef = useRef(null);
@@ -104,10 +114,13 @@ export function FoodMap({
     userMarker: null,
     markers: new Map(),
   });
+  const fitStateRef = useRef({
+    hasFit: false,
+    center: null,
+    radiusKm: effectiveRadiusKm,
+  });
   const onSelectRef = useRef(onSelectListing);
   onSelectRef.current = onSelectListing;
-  const onSelectCenterRef = useRef(onSelectCenter);
-  onSelectCenterRef.current = onSelectCenter;
 
   const [mapView, setMapView] = useState('standard');
   const [mapReady, setMapReady] = useState(false);
@@ -133,10 +146,11 @@ export function FoodMap({
         lng: firstValid.coordinates.lng,
       };
     }
-    return { name: 'Click map or search area', lat: 37.7749, lng: -122.4194 };
+    return { name: 'Waiting for GPS location', lat: 37.7749, lng: -122.4194 };
   }, [hasCenter, center, listings]);
 
-  // Initialize Leaflet map client-side once
+  // Initialize Leaflet map client-side once.
+  // Tapping empty map space NEVER alters the user's GPS location.
   useEffect(() => {
     let cancelled = false;
     let resizeObserver = null;
@@ -181,20 +195,6 @@ export function FoodMap({
 
       standardLayer.addTo(map);
 
-      map.on('click', (e) => {
-        if (!onSelectCenterRef.current) return;
-        const target = e.originalEvent?.target;
-        if (target?.closest?.('.shareaplate-map-pin')) return;
-        const lat = Number(e.latlng.lat.toFixed(5));
-        const lng = Number(e.latlng.lng.toFixed(5));
-        onSelectCenterRef.current({
-          name: `Pinned Area (${lat.toFixed(3)}, ${lng.toFixed(3)})`,
-          lat,
-          lng,
-          source: 'map',
-        });
-      });
-
       layersRef.current.standard = standardLayer;
       layersRef.current.satellite = satelliteLayer;
       layersRef.current.satelliteLabels = satelliteLabelsLayer;
@@ -222,7 +222,14 @@ export function FoodMap({
         mapRef.current.remove();
         mapRef.current = null;
       }
+      layers.circle = null;
+      layers.userMarker = null;
       layers.markers.clear();
+      fitStateRef.current = {
+        hasFit: false,
+        center: null,
+        radiusKm: effectiveRadiusKm,
+      };
       setMapReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -249,52 +256,93 @@ export function FoodMap({
     }
   }, [mapView, mapReady]);
 
-  // Update center marker and 7 km radius circle when center changes
+  // Keep user location marker and radius circle synchronized with latest GPS coordinates
   useEffect(() => {
     const map = mapRef.current;
     const L = leafletRef.current;
     if (!mapReady || !map || !L) return;
 
-    if (layersRef.current.circle) {
-      map.removeLayer(layersRef.current.circle);
-      layersRef.current.circle = null;
-    }
-    if (layersRef.current.userMarker) {
-      map.removeLayer(layersRef.current.userMarker);
-      layersRef.current.userMarker = null;
+    if (!hasCenter) {
+      if (layersRef.current.circle) {
+        map.removeLayer(layersRef.current.circle);
+        layersRef.current.circle = null;
+      }
+      if (layersRef.current.userMarker) {
+        map.removeLayer(layersRef.current.userMarker);
+        layersRef.current.userMarker = null;
+      }
+      fitStateRef.current.hasFit = false;
+      map.setView([resolvedCenter.lat, resolvedCenter.lng], 12);
+      return;
     }
 
-    if (hasCenter) {
-      const circle = L.circle([center.lat, center.lng], {
-        radius: radiusKm * 1000,
+    const latLng = [center.lat, center.lng];
+    const radiusMeters = effectiveRadiusKm * 1000;
+    const tooltipText = escapeHtml(center.name || 'Your GPS Location');
+
+    if (layersRef.current.circle) {
+      layersRef.current.circle.setLatLng(latLng);
+      layersRef.current.circle.setRadius(radiusMeters);
+    } else {
+      layersRef.current.circle = L.circle(latLng, {
+        radius: radiusMeters,
         color: '#2e7d52',
         fillColor: '#2e7d52',
         fillOpacity: 0.07,
         weight: 1.75,
         dashArray: '6 6',
       }).addTo(map);
+    }
 
-      const userMarker = L.marker([center.lat, center.lng], {
+    if (layersRef.current.userMarker) {
+      layersRef.current.userMarker.setLatLng(latLng);
+      layersRef.current.userMarker.setTooltipContent(tooltipText);
+    } else {
+      layersRef.current.userMarker = L.marker(latLng, {
         icon: buildUserLocationIcon(L),
         interactive: true,
         zIndexOffset: 500,
       })
-        .bindTooltip(escapeHtml(center.name || 'Your location'), {
+        .bindTooltip(tooltipText, {
           direction: 'top',
           offset: [0, -10],
         })
         .addTo(map);
-
-      layersRef.current.circle = circle;
-      layersRef.current.userMarker = userMarker;
-
-      map.fitBounds(circle.getBounds(), { padding: [24, 24], maxZoom: 13 });
-    } else {
-      map.setView([resolvedCenter.lat, resolvedCenter.lng], 12);
     }
-  }, [mapReady, hasCenter, center?.lat, center?.lng, center?.name, radiusKm, resolvedCenter.lat, resolvedCenter.lng]);
 
-  // Sync food listing markers
+    const prevFit = fitStateRef.current;
+    const movedSinceFit = prevFit.center
+      ? calculateDistanceKm(prevFit.center, { lat: center.lat, lng: center.lng })
+      : null;
+
+    const shouldRefit =
+      !prevFit.hasFit ||
+      prevFit.radiusKm !== effectiveRadiusKm ||
+      (movedSinceFit !== null && movedSinceFit >= 0.5);
+
+    if (shouldRefit) {
+      map.fitBounds(layersRef.current.circle.getBounds(), {
+        padding: [24, 24],
+        maxZoom: 13,
+      });
+      fitStateRef.current = {
+        hasFit: true,
+        center: { lat: center.lat, lng: center.lng },
+        radiusKm: effectiveRadiusKm,
+      };
+    }
+  }, [
+    mapReady,
+    hasCenter,
+    center?.lat,
+    center?.lng,
+    center?.name,
+    effectiveRadiusKm,
+    resolvedCenter.lat,
+    resolvedCenter.lng,
+  ]);
+
+  // Sync available food listing markers
   useEffect(() => {
     const map = mapRef.current;
     const L = leafletRef.current;
@@ -338,7 +386,7 @@ export function FoodMap({
     });
   }, [mapReady, listings, selectedListing?.id]);
 
-  // Focus map smoothly when selectedListing changes (from card click or marker click)
+  // Focus map smoothly when selectedListing changes without changing user GPS location
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map || !selectedListing?.coordinates) return;
@@ -367,13 +415,20 @@ export function FoodMap({
     <div
       className={`relative w-full h-[360px] sm:h-[440px] min-h-[360px] rounded-xl border border-border bg-card overflow-hidden select-none ${className}`}
     >
-      <div ref={containerRef} className="w-full h-full z-0" style={{ width: '100%', height: '100%' }} />
+      <div
+        ref={containerRef}
+        className="w-full h-full z-0"
+        style={{ width: '100%', height: '100%' }}
+      />
 
-      {/* Top-left location + radius indicator */}
+      {/* Top-left location + GPS indicator */}
       <div className="absolute top-3 left-3 z-[1000] rounded-lg border border-border bg-background/95 backdrop-blur-xs px-2.5 py-1.5 text-xs flex items-center gap-2 max-w-[calc(100%-12rem)] shadow-xs pointer-events-none">
-        <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0" aria-hidden="true" />
+        <span
+          className="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"
+          aria-hidden="true"
+        />
         <span className="font-medium text-foreground truncate">
-          {resolvedCenter.name || 'Current Location'}
+          {resolvedCenter.name || 'Current GPS Location'}
         </span>
       </div>
 
@@ -431,8 +486,8 @@ export function FoodMap({
             type="button"
             onClick={handleRecenter}
             className="w-8 h-8 flex items-center justify-center text-foreground hover:bg-muted"
-            aria-label="Recenter map to 7 km radius"
-            title="Recenter to 7 km radius"
+            aria-label={`Recenter map to ${effectiveRadiusKm} km radius`}
+            title={`Recenter to ${effectiveRadiusKm} km radius`}
           >
             <Crosshair className="w-3.5 h-3.5" />
           </button>
@@ -443,7 +498,7 @@ export function FoodMap({
       <div className="absolute bottom-3 left-3 right-3 z-[1000] rounded-lg border border-border bg-background/95 backdrop-blur-xs px-3 py-2 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2 shadow-xs">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
           <span className="font-mono tabular-nums text-foreground font-medium">
-            {radiusKm} km radius
+            {effectiveRadiusKm} km radius
           </span>
           <span aria-hidden="true">·</span>
           <span className="tabular-nums">

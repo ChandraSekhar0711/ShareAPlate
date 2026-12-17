@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  Hourglass,
   Navigation,
   PackageCheck,
   ShieldCheck,
@@ -21,6 +22,7 @@ import {
   RESERVATION_STATUS,
 } from '@/features/food-listings/constants/foodCategories';
 import { buildExternalDirectionsUrl } from '@/features/discovery/utils/externalMapsUrl';
+import { isListingExpired } from '@/features/food-listings/utils/listingExpiry';
 import { useReservations } from '../hooks/useReservations';
 
 export function ClaimFoodButton({
@@ -62,7 +64,8 @@ export function ClaimFoodButton({
   );
 
   const status = listing.status;
-  const isAvailable = status === LISTING_STATUS.AVAILABLE;
+  const expired = isListingExpired(listing);
+  const isAvailable = status === LISTING_STATUS.AVAILABLE && !expired;
   const isButtonDisabled = buttonDisabled || isOwnListing || busy || !isAvailable;
 
   const handleClaim = async (e) => {
@@ -77,7 +80,11 @@ export function ClaimFoodButton({
       );
       if (onClaimed) onClaimed(reservation);
     } catch (err) {
-      toast.error(err?.message || 'Unable to claim this listing right now.');
+      const message = err?.message || 'Unable to claim this listing right now.';
+      toast.error(message);
+      if (message.toLowerCase().includes('expired') && onClaimed) {
+        onClaimed();
+      }
     } finally {
       setBusy(false);
     }
@@ -193,6 +200,20 @@ export function ClaimFoodButton({
       >
         <Check className="w-3.5 h-3.5 mr-1.5" />
         {isActiveClaimant ? 'Completed' : 'Delivered'}
+      </Button>
+    );
+  }
+
+  if (expired) {
+    return (
+      <Button
+        size={size}
+        variant="outline"
+        disabled
+        className={`whitespace-nowrap ${className}`}
+      >
+        <Hourglass className="w-3.5 h-3.5 mr-1.5" />
+        Expired
       </Button>
     );
   }

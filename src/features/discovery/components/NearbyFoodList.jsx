@@ -7,7 +7,15 @@ import { ClaimFoodButton } from '@/features/reservations/components/ClaimFoodBut
 import { EmptyState } from '@/components/common/EmptyState';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 
-export function NearbyFoodList({ listings, selectedId, onSelect, onClaimed }) {
+import { DEFAULT_SEARCH_RADIUS_KM } from '../constants/discoveryConfig';
+
+export function NearbyFoodList({
+  listings,
+  selectedId,
+  onSelect,
+  onClaimed,
+  radiusKm = DEFAULT_SEARCH_RADIUS_KM,
+}) {
   const { user, profile } = useAuth();
   const currentUserId = user?.uid || profile?.uid;
 
@@ -15,8 +23,8 @@ export function NearbyFoodList({ listings, selectedId, onSelect, onClaimed }) {
     return (
       <EmptyState
         icon={MapPin}
-        title="No available meals within 7 km"
-        description="Try searching another neighborhood or check back soon as local donors post fresh surplus meals."
+        title={`No available meals within ${radiusKm} km`}
+        description="Check back soon as local donors post fresh surplus meals nearby."
       />
     );
   }

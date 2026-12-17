@@ -29,6 +29,73 @@ function getTokenDocId(uid, fcmToken) {
     .digest('hex');
 }
 
+function isFirestoreAuthError(error) {
+  const code = error?.code;
+  const msg = String(error?.message || '');
+  return (
+    code === 16 ||
+    code === '16' ||
+    code === 'UNAUTHENTICATED' ||
+    code === 'unauthenticated' ||
+    msg.includes('16 UNAUTHENTICATED') ||
+    msg.includes('invalid authentication credentials')
+  );
+}
+
+function resolveProjectId(decoded) {
+  return (
+    decoded?.aud ||
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+    process.env.FIREBASE_ADMIN_PROJECT_ID ||
+    'shareaplate-bb59a'
+  );
+}
+
+async function upsertTokenViaUserFirestoreRest({ projectId, docId, uid, token, idToken }) {
+  const url =
+    `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}` +
+    `/databases/(default)/documents/fcm_tokens/${encodeURIComponent(docId)}` +
+    '?updateMask.fieldPaths=userId&updateMask.fieldPaths=token&updateMask.fieldPaths=updatedAt';
+
+  const res = await fetch(url, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({
+      fields: {
+        userId: { stringValue: uid },
+        token: { stringValue: token },
+        updatedAt: { timestampValue: new Date().toISOString() },
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Firestore REST upsert failed (${res.status}): ${errText}`);
+  }
+}
+
+async function deleteTokenViaUserFirestoreRest({ projectId, docId, idToken }) {
+  const url =
+    `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}` +
+    `/databases/(default)/documents/fcm_tokens/${encodeURIComponent(docId)}`;
+
+  const res = await fetch(url, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+    },
+  });
+
+  if (!res.ok && res.status !== 404) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Firestore REST delete failed (${res.status}): ${errText}`);
+  }
+}
+
 export async function POST(request) {
   if (!isFirebaseAdminConfigured()) {
     return NextResponse.json(
@@ -88,6 +155,28 @@ export async function POST(request) {
 
     return NextResponse.json({ ok: true, configured: true });
   } catch (error) {
+    if (isFirestoreAuthError(error)) {
+      try {
+        await upsertTokenViaUserFirestoreRest({
+          projectId: resolveProjectId(decoded),
+          docId,
+          uid: decoded.uid,
+          token: parsed.data.token,
+          idToken,
+        });
+        return NextResponse.json({ ok: true, configured: true });
+      } catch (restError) {
+        console.error(
+          '[Push Token POST] Firestore write failed:',
+          restError?.message || error?.code || 'unknown'
+        );
+        return NextResponse.json(
+          { error: 'Unable to save push notification token right now.' },
+          { status: 500 }
+        );
+      }
+    }
+
     console.error(
       '[Push Token POST] Firestore write failed:',
       error?.code ?? 'unknown',
@@ -144,6 +233,26 @@ export async function DELETE(request) {
     await db.collection('fcm_tokens').doc(docId).delete();
     return NextResponse.json({ ok: true, configured: true });
   } catch (error) {
+    if (isFirestoreAuthError(error)) {
+      try {
+        await deleteTokenViaUserFirestoreRest({
+          projectId: resolveProjectId(decoded),
+          docId,
+          idToken,
+        });
+        return NextResponse.json({ ok: true, configured: true });
+      } catch (restError) {
+        console.error(
+          '[Push Token DELETE] Firestore delete failed:',
+          restError?.message || error?.code || 'unknown'
+        );
+        return NextResponse.json(
+          { error: 'Unable to remove push notification token right now.' },
+          { status: 500 }
+        );
+      }
+    }
+
     console.error(
       '[Push Token DELETE] Firestore delete failed:',
       error?.code ?? 'unknown',

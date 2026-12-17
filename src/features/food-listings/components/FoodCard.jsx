@@ -4,6 +4,7 @@ import { MapPin, Clock, CheckCircle2, Utensils, Eye } from 'lucide-react';
 import { ImageWithFallback } from '@/assets/ImageWithFallback';
 import { formatPickupWindow } from '@/lib/utils/dateUtils';
 import { getCategoryLabel, LISTING_STATUS } from '../constants/foodCategories';
+import { isListingExpired } from '../utils/listingExpiry';
 import { ClaimFoodButton } from '@/features/reservations/components/ClaimFoodButton';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 
@@ -26,8 +27,11 @@ export function FoodCard({
     currentUserId && listing?.claimedById && currentUserId === listing.claimedById
   );
 
+  const expired = isListingExpired(listing);
+  const effectiveStatus = expired ? LISTING_STATUS.EXPIRED : listing.status;
+
   const statusMeta = (() => {
-    switch (listing.status) {
+    switch (effectiveStatus) {
       case LISTING_STATUS.AVAILABLE:
         return {
           label: 'Available',
@@ -60,9 +64,15 @@ export function FoodCard({
           className:
             'bg-emerald-50/95 text-emerald-800 border-emerald-200/80 dark:bg-emerald-950/90 dark:text-emerald-200 dark:border-emerald-700/50',
         };
+      case LISTING_STATUS.EXPIRED:
+        return {
+          label: 'Expired',
+          className:
+            'bg-muted/95 text-muted-foreground border-border',
+        };
       default:
         return {
-          label: listing.status || 'Available',
+          label: effectiveStatus || 'Available',
           className: 'bg-background/90 text-muted-foreground border-border',
         };
     }
@@ -141,7 +151,10 @@ export function FoodCard({
           </span>
           <span className="inline-flex items-center gap-1.5 tabular-nums shrink-0">
             <Clock className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
-            <span>By {formatPickupWindow(listing.bestBefore)}</span>
+            <span>
+              {expired ? 'Expired ' : 'By '}
+              {formatPickupWindow(listing.bestBefore)}
+            </span>
           </span>
         </div>
 

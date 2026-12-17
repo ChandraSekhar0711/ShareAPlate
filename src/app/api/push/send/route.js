@@ -246,25 +246,106 @@ export async function POST(request) {
     }
   }
 
-  let tokenSnap;
+  const isAuthErr = (error) => {
+    const code = error?.code;
+    const msg = String(error?.message || '');
+    return (
+      code === 16 ||
+      code === '16' ||
+      code === 'UNAUTHENTICATED' ||
+      code === 'unauthenticated' ||
+      msg.includes('16 UNAUTHENTICATED') ||
+      msg.includes('invalid authentication credentials')
+    );
+  };
+
+  let tokenDocs = [];
   try {
-    tokenSnap = await db
+    const tokenSnap = await db
       .collection('fcm_tokens')
       .where('userId', '==', targetUserId)
       .limit(20)
       .get();
+
+    tokenDocs = tokenSnap.docs
+      .map((docSnap) => ({ ref: docSnap.ref, token: docSnap.data()?.token }))
+      .filter((entry) => typeof entry.token === 'string' && entry.token.length > 0);
   } catch (error) {
-    console.error(
-      '[Push Send] Token lookup failed:',
-      error?.code || error?.message || 'Unknown error'
-    );
-    return NextResponse.json(
-      { error: 'Unable to look up recipient push tokens right now.' },
-      { status: 500 }
-    );
+    if (decoded.uid === targetUserId && isAuthErr(error)) {
+      try {
+        const projectId =
+          decoded?.aud ||
+          process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+          process.env.FIREBASE_ADMIN_PROJECT_ID ||
+          'shareaplate-bb59a';
+        const res = await fetch(
+          `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents:runQuery`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              structuredQuery: {
+                from: [{ collectionId: 'fcm_tokens' }],
+                where: {
+                  fieldFilter: {
+                    field: { fieldPath: 'userId' },
+                    op: 'EQUAL',
+                    value: { stringValue: targetUserId },
+                  },
+                },
+                limit: 20,
+              },
+            }),
+          }
+        );
+        if (!res.ok) {
+          throw new Error(`REST runQuery failed (${res.status})`);
+        }
+        const rows = await res.json();
+        tokenDocs = (Array.isArray(rows) ? rows : [])
+          .map((row) => {
+            const docName = row?.document?.name;
+            const tokenVal = row?.document?.fields?.token?.stringValue;
+            if (!docName || !tokenVal) return null;
+            return {
+              token: tokenVal,
+              ref: {
+                delete: async () => {
+                  await fetch(`https://firestore.googleapis.com/v1/${docName}`, {
+                    method: 'DELETE',
+                    headers: { Authorization: `Bearer ${idToken}` },
+                  }).catch(() => {});
+                },
+              },
+            };
+          })
+          .filter(Boolean);
+      } catch (restErr) {
+        console.error(
+          '[Push Send] Token lookup failed:',
+          restErr?.message || error?.code || 'Unknown error'
+        );
+        return NextResponse.json(
+          { error: 'Unable to look up recipient push tokens right now.' },
+          { status: 500 }
+        );
+      }
+    } else {
+      console.error(
+        '[Push Send] Token lookup failed:',
+        error?.code || error?.message || 'Unknown error'
+      );
+      return NextResponse.json(
+        { error: 'Unable to look up recipient push tokens right now.' },
+        { status: 500 }
+      );
+    }
   }
 
-  if (tokenSnap.empty) {
+  if (tokenDocs.length === 0) {
     return NextResponse.json({
       sent: false,
       configured: true,
@@ -272,10 +353,6 @@ export async function POST(request) {
       reason: 'No registered push devices for recipient.',
     });
   }
-
-  const tokenDocs = tokenSnap.docs
-    .map((docSnap) => ({ ref: docSnap.ref, token: docSnap.data()?.token }))
-    .filter((entry) => typeof entry.token === 'string' && entry.token.length > 0);
 
   if (tokenDocs.length === 0) {
     return NextResponse.json({

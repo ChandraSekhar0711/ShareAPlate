@@ -1,0 +1,16 @@
+{
+  "name": "shareaplate-functions",
+  "description": "Firebase Cloud Functions for ShareAPlate scheduled food listing expiry",
+  "private": true,
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "scripts": {
+    "lint": "node --check index.js && node --check expiryHandler.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.10.0",
+    "firebase-functions": "^6.3.2"
+  }
+}

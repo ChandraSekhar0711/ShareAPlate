@@ -1,4 +1,8 @@
 import { calculateDistanceKm } from '../utils/distanceCalculator';
+import {
+  clampSearchRadiusKm,
+  DEFAULT_SEARCH_RADIUS_KM,
+} from '../constants/discoveryConfig';
 
 const BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz';
 
@@ -92,7 +96,11 @@ function normalizeLongitude(lng) {
  * Returns the deduplicated list of 5-character geohash prefixes covering a
  * circle of `radiusKm` around (latitude, longitude).
  */
-export function getGeohashSearchPrefixes(latitude, longitude, radiusKm = 7) {
+export function getGeohashSearchPrefixes(
+  latitude,
+  longitude,
+  radiusKm = DEFAULT_SEARCH_RADIUS_KM
+) {
   if (
     typeof latitude !== 'number' ||
     typeof longitude !== 'number' ||
@@ -102,6 +110,7 @@ export function getGeohashSearchPrefixes(latitude, longitude, radiusKm = 7) {
     return [];
   }
 
+  const effectiveRadiusKm = clampSearchRadiusKm(radiusKm);
   const precision = 5;
   const centerHash = encodeGeohash(latitude, longitude, precision);
   const centerBounds = decodeGeohashBounds(centerHash);
@@ -110,9 +119,9 @@ export function getGeohashSearchPrefixes(latitude, longitude, radiusKm = 7) {
   const cellLatSpan = centerBounds.maxLat - centerBounds.minLat;
   const cellLngSpan = centerBounds.maxLng - centerBounds.minLng;
 
-  const latDelta = radiusKm / 111.32;
+  const latDelta = effectiveRadiusKm / 111.32;
   const cosLat = Math.max(0.05, Math.cos((latitude * Math.PI) / 180));
-  const lngDelta = radiusKm / (111.32 * cosLat);
+  const lngDelta = effectiveRadiusKm / (111.32 * cosLat);
 
   const minLat = Math.max(-89.9, latitude - latDelta);
   const maxLat = Math.min(89.9, latitude + latDelta);
@@ -138,7 +147,7 @@ export function getGeohashSearchPrefixes(latitude, longitude, radiusKm = 7) {
         { lat: closestLat, lng: closestLng }
       );
 
-      if (distKm === null || distKm <= radiusKm + 0.5) {
+      if (distKm === null || distKm <= effectiveRadiusKm + 0.5) {
         prefixes.add(candidate);
       }
     }
