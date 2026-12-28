@@ -40,7 +40,7 @@ export function NotificationList() {
         )}
       </div>
 
-      <div className="divide-y divide-border rounded-xl border border-border bg-card overflow-hidden">
+      <div className="divide-y divide-border/80 rounded-[22px] border border-border bg-card overflow-hidden shadow-soft">
         {notifications.map((item) => {
           const isDonorAction =
             item.link === ROUTES.MY_LISTINGS ||
@@ -60,8 +60,8 @@ export function NotificationList() {
           return (
             <div
               key={item.id}
-              className={`p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4 transition-colors ${
-                item.read ? 'bg-card' : 'bg-primary/5'
+              className={`p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4 transition-colors ${
+                item.read ? 'bg-card' : 'bg-violet-50/40 dark:bg-violet-950/20'
               }`}
             >
               <div className="space-y-1.5">
@@ -72,12 +72,16 @@ export function NotificationList() {
                   {!item.read && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="text-primary font-medium">Unread</span>
+                      <span className="text-[#8B5CF6] font-semibold">Unread</span>
                     </>
                   )}
                 </div>
-                <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">{item.message}</p>
+                <h3 className="font-display text-sm font-semibold text-foreground">
+                  {item.title}
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {item.message}
+                </p>
 
                 {item.type === 'reservation' && (
                   <div className="pt-1">
@@ -86,7 +90,7 @@ export function NotificationList() {
                       onClick={() => {
                         if (!item.read) markRead(item.id);
                       }}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-[#16A34A] transition-colors"
                     >
                       <span>
                         {isDonorAction

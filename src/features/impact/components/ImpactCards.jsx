@@ -8,6 +8,7 @@ import {
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
+import { StatCard } from '@/components/shared/StatCard';
 import { formatNumber } from '@/lib/utils';
 
 function DeltaNote({ deltaPercent, fallbackText }) {
@@ -18,7 +19,7 @@ function DeltaNote({ deltaPercent, fallbackText }) {
       <span
         className={`inline-flex items-center gap-1 text-xs font-medium tabular-nums ${
           positive
-            ? 'text-emerald-700 dark:text-emerald-300'
+            ? 'text-[#15803D] dark:text-emerald-300'
             : 'text-amber-700 dark:text-amber-300'
         }`}
       >
@@ -31,9 +32,7 @@ function DeltaNote({ deltaPercent, fallbackText }) {
     );
   }
 
-  return (
-    <span className="text-xs text-muted-foreground">{fallbackText}</span>
-  );
+  return <span className="text-xs text-muted-foreground">{fallbackText}</span>;
 }
 
 export function ImpactCards({ totals }) {
@@ -70,14 +69,14 @@ export function ImpactCards({ totals }) {
         />
       ),
       icon: UtensilsCrossed,
-      iconWrapClass:
-        'bg-primary/10 text-primary border-primary/20',
+      iconClassName:
+        'bg-blue-50 text-[#3B82F6] border-blue-100 dark:bg-blue-950/60 dark:border-blue-900/60',
     },
     {
       label: 'Food Weight Rescued',
       value: formatNumber(totals.foodRescuedLbs),
       unit: 'lbs',
-      description: 'Edible food kept out of local landfills',
+      description: 'Edible food kept out of landfills',
       footer: (
         <DeltaNote
           deltaPercent={totals.weightDeltaPercent}
@@ -89,8 +88,8 @@ export function ImpactCards({ totals }) {
         />
       ),
       icon: Scale,
-      iconWrapClass:
-        'bg-sage-500/12 text-sage-700 dark:text-sage-300 border-sage-500/20',
+      iconClassName:
+        'bg-violet-50 text-[#8B5CF6] border-violet-100 dark:bg-violet-950/60 dark:border-violet-900/60',
     },
     {
       label: 'CO₂ Emissions Prevented',
@@ -99,68 +98,44 @@ export function ImpactCards({ totals }) {
       description: 'Estimated footprint saved from waste',
       footer: (
         <span className="text-xs text-muted-foreground tabular-nums">
-          Calculated at 1.24 kg CO₂e per lb rescued
+          1.24 kg CO₂e per lb rescued
         </span>
       ),
       icon: Leaf,
-      iconWrapClass:
-        'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
+      iconClassName:
+        'bg-emerald-50 text-[#16A34A] border-emerald-100 dark:bg-emerald-950/60 dark:border-emerald-900/60',
     },
     {
       label: 'Active Contributors',
       value: formatNumber(totals.activeNeighbors),
       unit: totals.activeNeighbors === 1 ? 'neighbor' : 'neighbors',
-      description: 'Community members sharing & claiming food',
+      description: 'Members sharing & claiming food',
       footer: (
         <span className="text-xs text-muted-foreground">
           {neighborhoodsText}
         </span>
       ),
       icon: Users,
-      iconWrapClass:
-        'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20',
+      iconClassName:
+        'bg-pink-50 text-[#EC4899] border-pink-100 dark:bg-pink-950/60 dark:border-pink-900/60',
     },
   ];
 
   return (
     <section aria-label="Community impact summary">
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {cards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.label}
-              className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4 transition-colors hover:border-foreground/15"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {card.label}
-                  </p>
-                  <div className="flex items-baseline gap-1.5 pt-0.5">
-                    <span className="font-mono text-3xl font-semibold tracking-tight tabular-nums text-foreground">
-                      {card.value}
-                    </span>
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {card.unit}
-                    </span>
-                  </div>
-                </div>
-                <div
-                  className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${card.iconWrapClass}`}
-                  aria-hidden="true"
-                >
-                  <Icon className="w-4 h-4" />
-                </div>
-              </div>
-
-              <div className="space-y-1 pt-3 border-t border-border/70">
-                <p className="text-xs text-foreground/80">{card.description}</p>
-                <div>{card.footer}</div>
-              </div>
-            </div>
-          );
-        })}
+        {cards.map((card) => (
+          <StatCard
+            key={card.label}
+            label={card.label}
+            value={card.value}
+            unit={card.unit}
+            description={card.description}
+            footer={card.footer}
+            icon={card.icon}
+            iconClassName={card.iconClassName}
+          />
+        ))}
       </div>
     </section>
   );

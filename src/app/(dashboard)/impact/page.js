@@ -1,5 +1,6 @@
 'use client';
 
+import { GradientText } from '@/components/shared/GradientText';
 import { useImpactMetrics } from '@/features/impact/hooks/useImpactMetrics';
 import { ImpactCards } from '@/features/impact/components/ImpactCards';
 import { ImpactCharts } from '@/features/impact/components/ImpactCharts';
@@ -10,12 +11,14 @@ export default function ImpactPage() {
 
   return (
     <div className="space-y-8">
-      <header className="pb-6 border-b border-border">
-        <p className="text-xs font-medium text-muted-foreground">Workspace / Impact</p>
-        <h1 className="font-display text-3xl font-semibold text-foreground mt-1">
-          Community Impact & Sustainability
+      <header className="pb-6 border-b border-border/80 space-y-1.5">
+        <p className="text-xs font-medium text-muted-foreground">
+          Workspace / Impact
+        </p>
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
+          Community <GradientText>impact</GradientText> &amp; sustainability
         </h1>
-        <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
+        <p className="text-sm text-muted-foreground max-w-2xl">
           Live aggregate metrics showing rescued meals, diverted landfill weight, and estimated greenhouse gas reduction across participating neighborhoods.
         </p>
       </header>

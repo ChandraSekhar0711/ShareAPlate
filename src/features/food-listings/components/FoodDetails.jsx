@@ -2,6 +2,7 @@
 
 import { MapPin, Clock, Lock, Scale, UserCheck, X } from 'lucide-react';
 import { ImageWithFallback } from '@/assets/ImageWithFallback';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { formatPickupWindow, formatRelativeTime } from '@/lib/utils/dateUtils';
 import {
   getCategoryLabel,
@@ -63,73 +64,84 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4"
       role="dialog"
       aria-modal="true"
       aria-label={listing.title}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl rounded-xl border border-border bg-background overflow-hidden shadow-xl max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-2xl rounded-[24px] border border-border bg-card overflow-hidden shadow-soft-lg max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative h-60 bg-muted border-b border-border">
+        <div className="relative h-64 bg-muted">
           <ImageWithFallback
             src={listing.imageUrl || '/images/food-homemade-pasta.jpg'}
             alt={listing.title}
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
+          <div className="absolute top-4 left-4">
+            <StatusBadge
+              status={effectiveStatus}
+              label={getListingStatusLabel(effectiveStatus)}
+            />
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-3 right-3 w-9 h-9 rounded-md bg-background/90 border border-border flex items-center justify-center text-foreground hover:bg-background"
+            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-card/95 border border-border flex items-center justify-center text-foreground hover:bg-card shadow-sm transition-colors cursor-pointer"
             aria-label="Close details"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-6 sm:p-7 space-y-6">
           <div className="space-y-1.5">
             <p className="text-xs text-muted-foreground">
-              {getCategoryLabel(listing.category)} · {getListingStatusLabel(effectiveStatus)} · Posted {formatRelativeTime(listing.createdAt)}
+              {getCategoryLabel(listing.category)} · Posted{' '}
+              {formatRelativeTime(listing.createdAt)}
             </p>
-            <h2 className="font-display text-2xl font-semibold text-foreground">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
               {listing.title}
             </h2>
           </div>
 
-          <p className="text-sm text-muted-foreground leading-relaxed">{listing.description}</p>
+          <p className="text-sm sm:text-[15px] text-muted-foreground leading-relaxed">
+            {listing.description}
+          </p>
 
-          <div className="grid sm:grid-cols-2 gap-4 py-4 border-y border-border text-sm">
-            <div className="flex items-start gap-2.5">
-              <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <div className="grid sm:grid-cols-2 gap-4 p-5 rounded-[18px] border border-border bg-secondary/40 text-sm">
+            <div className="flex items-start gap-3">
+              <MapPin className="w-4 h-4 text-[#3B82F6] shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <p className="font-medium text-foreground">{listing.neighborhood}</p>
+                <p className="font-semibold text-foreground">{listing.neighborhood}</p>
                 {canSeePrivatePickupDetails ? (
                   <>
                     {revealedAddress && (
                       <p className="text-xs text-foreground">{revealedAddress}</p>
                     )}
-                    {revealedInstructions && revealedInstructions !== revealedAddress && (
-                      <p className="text-xs text-muted-foreground">
-                        Instructions: {revealedInstructions}
-                      </p>
-                    )}
+                    {revealedInstructions &&
+                      revealedInstructions !== revealedAddress && (
+                        <p className="text-xs text-muted-foreground">
+                          Instructions: {revealedInstructions}
+                        </p>
+                      )}
                   </>
                 ) : (
                   <p className="text-xs text-muted-foreground inline-flex items-center gap-1">
                     <Lock className="w-3 h-3 shrink-0" />
-                    <span>Exact pickup address unlocks after donor acceptance</span>
+                    <span>Exact pickup address unlocks after acceptance</span>
                   </p>
                 )}
               </div>
             </div>
-            <div className="flex items-start gap-2.5">
-              <Clock className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+
+            <div className="flex items-start gap-3">
+              <Clock className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium text-foreground">
+                <p className="font-semibold text-foreground">
                   {expired ? 'Expired On' : 'Best Before'}
                 </p>
                 <p className="text-xs text-muted-foreground tabular-nums">
@@ -137,10 +149,11 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
                 </p>
               </div>
             </div>
-            <div className="flex items-start gap-2.5">
-              <Scale className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+
+            <div className="flex items-start gap-3">
+              <Scale className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium text-foreground tabular-nums">
+                <p className="font-semibold text-foreground tabular-nums">
                   {listing.servings} Servings · {listing.weightLbs || 3} lbs
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -150,10 +163,11 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
                 </p>
               </div>
             </div>
-            <div className="flex items-start gap-2.5">
-              <UserCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+
+            <div className="flex items-start gap-3">
+              <UserCheck className="w-4 h-4 text-[#8B5CF6] shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium text-foreground">{listing.donorName}</p>
+                <p className="font-semibold text-foreground">{listing.donorName}</p>
                 {canSeePrivatePickupDetails ? (
                   <p className="text-xs text-muted-foreground">
                     Contact: {revealedContact || 'Available via donor profile'}
@@ -167,11 +181,11 @@ export function FoodDetails({ listing, onClose, onClaimed }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+              className="px-5 py-2 rounded-full text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
             >
               Close
             </button>

@@ -60,37 +60,128 @@ function extractBearerToken(request) {
   return token || null;
 }
 
+function isAuthError(error) {
+  const code = error?.code;
+  const msg = String(error?.message || '');
+  return (
+    code === 16 ||
+    code === '16' ||
+    code === 7 ||
+    code === '7' ||
+    code === 'UNAUTHENTICATED' ||
+    code === 'unauthenticated' ||
+    code === 'PERMISSION_DENIED' ||
+    code === 'permission-denied' ||
+    msg.includes('16 UNAUTHENTICATED') ||
+    msg.includes('7 PERMISSION_DENIED') ||
+    msg.includes('invalid authentication credentials')
+  );
+}
+
+function resolveProjectId(decoded) {
+  return (
+    decoded?.aud ||
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+    process.env.FIREBASE_ADMIN_PROJECT_ID ||
+    'shareaplate-bb59a'
+  );
+}
+
+async function fetchFirestoreDocViaRest(projectId, collectionName, docId, idToken) {
+  if (!docId || !idToken) return null;
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`;
+  const res = await fetch(url, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${idToken}` },
+  });
+  if (res.status === 404 || res.status === 403) return null;
+  if (!res.ok) {
+    throw new Error(`REST doc read failed (${res.status})`);
+  }
+  const json = await res.json();
+  const fields = json?.fields || {};
+  return {
+    donorId: fields.donorId?.stringValue || null,
+    claimantId: fields.claimantId?.stringValue || null,
+    claimedById: fields.claimedById?.stringValue || null,
+  };
+}
+
 async function verifyParticipantAuthorization(
   db,
   callerUid,
   targetUserId,
   listingId,
-  reservationId
+  reservationId,
+  { idToken, projectId } = {}
 ) {
   if (callerUid === targetUserId) {
     return true;
   }
 
+  let sawAdminAuthError = false;
+
   if (reservationId) {
-    const resSnap = await db.collection('reservations').doc(reservationId).get();
-    if (resSnap.exists) {
-      const data = resSnap.data() || {};
-      const participants = new Set([data.donorId, data.claimantId].filter(Boolean));
-      if (participants.has(callerUid) && participants.has(targetUserId)) {
-        return true;
+    try {
+      const resSnap = await db.collection('reservations').doc(reservationId).get();
+      if (resSnap.exists) {
+        const data = resSnap.data() || {};
+        const participants = new Set([data.donorId, data.claimantId].filter(Boolean));
+        if (participants.has(callerUid) && participants.has(targetUserId)) {
+          return true;
+        }
+      }
+    } catch (err) {
+      if (!isAuthError(err)) throw err;
+      sawAdminAuthError = true;
+      const restData = await fetchFirestoreDocViaRest(
+        projectId,
+        'reservations',
+        reservationId,
+        idToken
+      );
+      if (restData) {
+        const participants = new Set([restData.donorId, restData.claimantId].filter(Boolean));
+        if (participants.has(callerUid) && participants.has(targetUserId)) {
+          return true;
+        }
       }
     }
   }
 
   if (listingId) {
-    const listingSnap = await db.collection('food_listings').doc(listingId).get();
-    if (listingSnap.exists) {
-      const data = listingSnap.data() || {};
-      const participants = new Set([data.donorId, data.claimedById].filter(Boolean));
-      if (participants.has(callerUid) && participants.has(targetUserId)) {
-        return true;
+    try {
+      const listingSnap = await db.collection('food_listings').doc(listingId).get();
+      if (listingSnap.exists) {
+        const data = listingSnap.data() || {};
+        const participants = new Set([data.donorId, data.claimedById].filter(Boolean));
+        if (participants.has(callerUid) && participants.has(targetUserId)) {
+          return true;
+        }
+      }
+    } catch (err) {
+      if (!isAuthError(err)) throw err;
+      sawAdminAuthError = true;
+      const restData = await fetchFirestoreDocViaRest(
+        projectId,
+        'food_listings',
+        listingId,
+        idToken
+      );
+      if (restData) {
+        const participants = new Set([restData.donorId, restData.claimedById].filter(Boolean));
+        if (participants.has(callerUid) && participants.has(targetUserId)) {
+          return true;
+        }
       }
     }
+  }
+
+  if (sawAdminAuthError) {
+    const authErr = new Error('Firebase Admin authentication unavailable.');
+    authErr.code = 16;
+    authErr.adminFallbackExhausted = true;
+    throw authErr;
   }
 
   return false;
@@ -180,6 +271,8 @@ export async function POST(request) {
     eventKey,
   } = parsed.data;
 
+  const projectId = resolveProjectId(decoded);
+
   let authorized = false;
   try {
     authorized = await verifyParticipantAuthorization(
@@ -187,9 +280,21 @@ export async function POST(request) {
       decoded.uid,
       targetUserId,
       listingId || null,
-      reservationId || null
+      reservationId || null,
+      { idToken, projectId }
     );
   } catch (error) {
+    if (isAuthError(error)) {
+      return NextResponse.json(
+        {
+          sent: false,
+          configured: false,
+          reason:
+            'Background push delivery is temporarily unavailable while Firebase Admin credentials are refreshed.',
+        },
+        { status: 200 }
+      );
+    }
     console.error(
       '[Push Send] Authorization lookup failed:',
       error?.code || error?.message || 'Unknown error'
@@ -246,19 +351,6 @@ export async function POST(request) {
     }
   }
 
-  const isAuthErr = (error) => {
-    const code = error?.code;
-    const msg = String(error?.message || '');
-    return (
-      code === 16 ||
-      code === '16' ||
-      code === 'UNAUTHENTICATED' ||
-      code === 'unauthenticated' ||
-      msg.includes('16 UNAUTHENTICATED') ||
-      msg.includes('invalid authentication credentials')
-    );
-  };
-
   let tokenDocs = [];
   try {
     const tokenSnap = await db
@@ -271,13 +363,8 @@ export async function POST(request) {
       .map((docSnap) => ({ ref: docSnap.ref, token: docSnap.data()?.token }))
       .filter((entry) => typeof entry.token === 'string' && entry.token.length > 0);
   } catch (error) {
-    if (decoded.uid === targetUserId && isAuthErr(error)) {
+    if (decoded.uid === targetUserId && isAuthError(error)) {
       try {
-        const projectId =
-          decoded?.aud ||
-          process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
-          process.env.FIREBASE_ADMIN_PROJECT_ID ||
-          'shareaplate-bb59a';
         const res = await fetch(
           `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents:runQuery`,
           {
@@ -333,6 +420,16 @@ export async function POST(request) {
           { status: 500 }
         );
       }
+    } else if (isAuthError(error)) {
+      return NextResponse.json(
+        {
+          sent: false,
+          configured: false,
+          reason:
+            'Background push delivery is temporarily unavailable while Firebase Admin credentials are refreshed.',
+        },
+        { status: 200 }
+      );
     } else {
       console.error(
         '[Push Send] Token lookup failed:',
@@ -351,15 +448,6 @@ export async function POST(request) {
       configured: true,
       deliveredCount: 0,
       reason: 'No registered push devices for recipient.',
-    });
-  }
-
-  if (tokenDocs.length === 0) {
-    return NextResponse.json({
-      sent: false,
-      configured: true,
-      deliveredCount: 0,
-      reason: 'No valid push device tokens registered.',
     });
   }
 

@@ -18,9 +18,9 @@ export function ImpactCharts({ monthlyHistory = [], categoryBreakdown = [] }) {
 
   return (
     <div className="grid lg:grid-cols-12 gap-6">
-      <div className="lg:col-span-7 rounded-xl border border-border bg-card p-6 space-y-4">
+      <div className="lg:col-span-7 rounded-[22px] border border-border bg-card p-6 shadow-soft space-y-4">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Monthly Meals Shared</h3>
+          <h3 className="font-display text-base font-semibold text-foreground">Monthly Meals Shared</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
             Servings shared across neighborhoods over the last 6 months
           </p>
@@ -47,7 +47,7 @@ export function ImpactCharts({ monthlyHistory = [], categoryBreakdown = [] }) {
                   contentStyle={{
                     backgroundColor: 'var(--popover)',
                     borderColor: 'var(--border)',
-                    borderRadius: '8px',
+                    borderRadius: '14px',
                     fontSize: '12px',
                     color: 'var(--popover-foreground)',
                   }}
@@ -56,24 +56,24 @@ export function ImpactCharts({ monthlyHistory = [], categoryBreakdown = [] }) {
                   type="monotone"
                   dataKey="meals"
                   name="Meals Shared"
-                  stroke="#d97706"
-                  fill="#d97706"
-                  fillOpacity={0.16}
-                  strokeWidth={2}
+                  stroke="#8B5CF6"
+                  fill="#8B5CF6"
+                  fillOpacity={0.14}
+                  strokeWidth={2.2}
                 />
               </AreaChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-full flex items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground text-center px-4">
+            <div className="h-full flex items-center justify-center rounded-2xl border border-dashed border-border text-sm text-muted-foreground text-center px-4">
               No meal activity recorded in the last 6 months yet.
             </div>
           )}
         </div>
       </div>
 
-      <div className="lg:col-span-5 rounded-xl border border-border bg-card p-6 space-y-4">
+      <div className="lg:col-span-5 rounded-[22px] border border-border bg-card p-6 shadow-soft space-y-4">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Share by Category (%)</h3>
+          <h3 className="font-display text-base font-semibold text-foreground">Share by Category (%)</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
             Distribution of surplus food types shared across neighborhoods
           </p>
@@ -108,16 +108,16 @@ export function ImpactCharts({ monthlyHistory = [], categoryBreakdown = [] }) {
                   contentStyle={{
                     backgroundColor: 'var(--popover)',
                     borderColor: 'var(--border)',
-                    borderRadius: '8px',
+                    borderRadius: '14px',
                     fontSize: '12px',
                     color: 'var(--popover-foreground)',
                   }}
                 />
-                <Bar dataKey="share" name="Share %" fill="#4c8660" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="share" name="Share %" fill="#16A34A" radius={[0, 6, 6, 0]} />
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-full flex items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground text-center px-4">
+            <div className="h-full flex items-center justify-center rounded-2xl border border-dashed border-border text-sm text-muted-foreground text-center px-4">
               Category breakdown will appear once food listings are posted.
             </div>
           )}

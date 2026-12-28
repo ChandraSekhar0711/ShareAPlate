@@ -336,25 +336,25 @@ export function PushNotificationToggle({
   }
 
   return (
-    <div className="max-w-3xl rounded-xl border border-border bg-card p-5 space-y-3.5">
+    <div className="max-w-3xl rounded-[22px] border border-border bg-card p-5 sm:p-6 shadow-soft space-y-3.5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-full border border-violet-100 bg-violet-50 text-[#8B5CF6] dark:bg-violet-950/60 dark:border-violet-900/60 flex items-center justify-center shrink-0">
             {!isOnline ? (
-              <WifiOff className="w-5 h-5" />
+              <WifiOff className="w-4.5 h-4.5" />
             ) : enabled ? (
-              <BellRing className="w-5 h-5" />
+              <BellRing className="w-4.5 h-4.5" />
             ) : (
-              <BellOff className="w-5 h-5" />
+              <BellOff className="w-4.5 h-4.5" />
             )}
           </div>
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold text-foreground">
+              <h2 className="font-display text-sm font-semibold text-foreground">
                 Chrome Browser Push Notifications (FCM)
               </h2>
               <span
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${statusTone}`}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${statusTone}`}
               >
                 {enabled && <CheckCircle2 className="w-3 h-3" />}
                 {statusLabel}

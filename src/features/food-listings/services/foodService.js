@@ -11,6 +11,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   startAt,
   Timestamp,
   updateDoc,
@@ -18,13 +19,18 @@ import {
 } from 'firebase/firestore';
 import { db, COLLECTIONS } from '@/lib/firebase';
 import {
+  decodeGeohashBounds,
   encodeGeohash,
   getGeohashSearchPrefixes,
 } from '@/features/discovery/services/geohashService';
-import { calculateDistanceKm } from '@/features/discovery/utils/distanceCalculator';
+import {
+  calculateDistanceKm,
+  formatDistanceKm,
+} from '@/features/discovery/utils/distanceCalculator';
 import {
   clampSearchRadiusKm,
   DEFAULT_SEARCH_RADIUS_KM,
+  MAX_SEARCH_RADIUS_KM,
 } from '@/features/discovery/constants/discoveryConfig';
 import {
   canTransitionListingStatus,
@@ -36,6 +42,14 @@ import {
   normalizeBestBeforeIso,
   parseBestBeforeMs,
 } from '../utils/listingExpiry';
+import {
+  buildPublicImpactSummary,
+  isActivePublicPreviewListing,
+  matchesManualLocationQuery,
+  normalizeApproxGeohash,
+  toGuestSafeListingPreview,
+  toPublicListingPreview,
+} from '../utils/publicListing';
 
 function toIsoDate(value) {
   if (!value) return new Date().toISOString();
@@ -66,6 +80,476 @@ export async function fetchFoodListings() {
   const snap = await getDocs(q);
   if (snap.empty) return [];
   return sortByNewest(snap.docs.map(normalizeListingDoc));
+}
+
+function toSafePublicImageUrl(url) {
+  const str = String(url || '').trim();
+  if (!str || str.length > 2048) return '/images/food-homemade-pasta.jpg';
+  if (str.startsWith('/') || str.startsWith('https://') || str.startsWith('http://')) {
+    return str;
+  }
+  return '/images/food-homemade-pasta.jpg';
+}
+
+async function syncPublicListingMirror(listingId, data) {
+  if (!listingId || !data) return false;
+  try {
+    const sanitized = toPublicListingPreview({ id: listingId, ...data });
+    const bestBeforeIso = sanitized.bestBefore;
+    const approxGeohash = normalizeApproxGeohash(
+      sanitized.approxGeohash || data.geohash
+    );
+    const title = String(sanitized.title || 'Community Meal').trim().slice(0, 160) || 'Community Meal';
+    const description =
+      String(sanitized.description || 'Shared community meal').trim().slice(0, 2000) ||
+      'Shared community meal';
+    const donorName =
+      String(sanitized.donorName || 'Community Donor').trim().slice(0, 120) ||
+      'Community Donor';
+    const neighborhood = String(sanitized.neighborhood || '').trim().slice(0, 120);
+    const category = String(sanitized.category || 'prepared-meals').trim().slice(0, 64) || 'prepared-meals';
+    const servings = Number(sanitized.servings) > 0 ? Number(sanitized.servings) : 1;
+    const weightLbs = Number(sanitized.weightLbs) >= 0 ? Number(sanitized.weightLbs) : 0;
+
+    const payload = {
+      title,
+      description,
+      category,
+      servings,
+      weightLbs,
+      neighborhood,
+      dietaryTags: Array.isArray(sanitized.dietaryTags)
+        ? sanitized.dietaryTags.slice(0, 12).map((t) => String(t))
+        : [],
+      imageUrl: toSafePublicImageUrl(sanitized.imageUrl),
+      bestBefore: bestBeforeIso,
+      bestBeforeTimestamp:
+        data.bestBeforeTimestamp ||
+        (bestBeforeIso ? Timestamp.fromDate(new Date(bestBeforeIso)) : null),
+      status: sanitized.status,
+      donorName,
+      donorVerified: Boolean(sanitized.donorVerified),
+      ...(approxGeohash ? { approxGeohash } : {}),
+      createdAt: data.createdAt || serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(doc(db, COLLECTIONS.PUBLIC_LISTINGS, listingId), payload, {
+      merge: true,
+    });
+    return true;
+  } catch {
+    // Non-blocking mirror sync so older deployed rule sets never break primary writes
+    return false;
+  }
+}
+
+async function deletePublicListingMirror(listingId) {
+  if (!listingId) return;
+  try {
+    await deleteDoc(doc(db, COLLECTIONS.PUBLIC_LISTINGS, listingId));
+  } catch {
+    // Non-blocking cleanup
+  }
+}
+
+const GUEST_PREVIEW_CACHE_TTL_MS = 15 * 1000;
+let guestPreviewCache = { timestamp: 0, promise: null };
+
+export function invalidateGuestHomepageCache() {
+  guestPreviewCache = { timestamp: 0, promise: null };
+}
+
+export async function syncPublicCommunityStats() {
+  try {
+    const snap = await getDocs(query(collection(db, COLLECTIONS.FOOD_LISTINGS), limit(200)));
+    const docs = snap.empty ? [] : snap.docs.map(normalizeListingDoc);
+    const summary = buildPublicImpactSummary(docs);
+    await setDoc(doc(db, COLLECTIONS.PUBLIC_STATS, 'community'), {
+      mealsShared: Number(summary.mealsShared) || 0,
+      totalListings: Number(summary.totalListings) || 0,
+      completedListings: Number(summary.completedListings) || 0,
+      activeNeighbors: Number(summary.activeNeighbors) || 0,
+      foodRescuedLbs: Number(summary.foodRescuedLbs) || 0,
+      foodRescuedKg: Number(summary.foodRescuedKg) || 0,
+      co2AvoidedKg: Number(summary.co2AvoidedKg) || 0,
+      availableListings: Number(summary.availableListings) || 0,
+      activeNeighborhoods: Number(summary.activeNeighborhoods) || 0,
+      updatedAt: serverTimestamp(),
+    });
+    invalidateGuestHomepageCache();
+    return { synced: true, stats: summary };
+  } catch (err) {
+    // Non-blocking aggregate sync so older deployed rule sets never break primary writes
+    return { synced: false, code: err?.code || 'unknown' };
+  }
+}
+
+export async function syncPublicListingMirrorsForUser(user, profile = null) {
+  if (!user?.uid) return { synced: 0 };
+  try {
+    const isAdmin = profile?.role === 'admin';
+    const q = isAdmin
+      ? query(collection(db, COLLECTIONS.FOOD_LISTINGS), limit(100))
+      : query(
+          collection(db, COLLECTIONS.FOOD_LISTINGS),
+          where('donorId', '==', user.uid),
+          limit(100)
+        );
+    const snap = await getDocs(q);
+    if (snap.empty) return { synced: 0 };
+
+    const results = await Promise.all(
+      snap.docs.map((docSnap) => syncPublicListingMirror(docSnap.id, docSnap.data()))
+    );
+    const syncedCount = results.filter(Boolean).length;
+    if (syncedCount > 0) invalidateGuestHomepageCache();
+    return { synced: syncedCount };
+  } catch {
+    return { synced: 0 };
+  }
+}
+
+/**
+ * Fetches explicitly sanitized preview data and whole aggregate community metrics
+ * for unauthenticated visitors:
+ * 1) Prefers trusted server endpoint (/api/public/preview) when Admin SDK is configured.
+ * 2) Otherwise reads aggregate-only `public_stats/community` + sanitized `public_listings`.
+ * 3) Falls back cleanly to projecting `food_listings` (stripping all private fields)
+ *    only while a project has not yet migrated or deployed strict rules.
+ */
+export async function fetchGuestHomepageData() {
+  const now = Date.now();
+  if (
+    guestPreviewCache.promise &&
+    now - guestPreviewCache.timestamp < GUEST_PREVIEW_CACHE_TTL_MS
+  ) {
+    return guestPreviewCache.promise;
+  }
+
+  const requestPromise = (async () => {
+    try {
+      const res = await fetch('/api/public/preview', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.configured) {
+          return {
+            available: true,
+            previewListing: data.previewListing
+              ? toPublicListingPreview(data.previewListing)
+              : null,
+            stats: data.stats || buildPublicImpactSummary([]),
+          };
+        }
+      }
+    } catch {
+      // Continue to public Firestore projection
+    }
+
+    let publicStatsDoc = null;
+    let publicStatsPermDenied = false;
+    let publicListingsPermDenied = false;
+
+    try {
+      const statsSnap = await getDoc(doc(db, COLLECTIONS.PUBLIC_STATS, 'community'));
+      if (statsSnap.exists()) {
+        const raw = statsSnap.data() || {};
+        publicStatsDoc = {
+          mealsShared: Number(raw.mealsShared) || 0,
+          totalListings: Number(raw.totalListings) || 0,
+          completedListings: Number(raw.completedListings) || 0,
+          activeNeighbors: Number(raw.activeNeighbors) || 0,
+          foodRescuedLbs: Number(raw.foodRescuedLbs) || 0,
+          foodRescuedKg: Number(raw.foodRescuedKg) || 0,
+          co2AvoidedKg: Number(raw.co2AvoidedKg) || 0,
+          availableListings: Number(raw.availableListings) || 0,
+          activeNeighborhoods: Number(raw.activeNeighborhoods) || 0,
+        };
+      }
+    } catch (err) {
+      if (err?.code === 'permission-denied') publicStatsPermDenied = true;
+    }
+
+    try {
+      const q = query(collection(db, COLLECTIONS.PUBLIC_LISTINGS), limit(100));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const docs = sortByNewest(snap.docs.map(normalizeListingDoc));
+        const activeRaw = docs.find((item) => isActivePublicPreviewListing(item));
+        return {
+          available: true,
+          reason: null,
+          previewListing: activeRaw ? toPublicListingPreview(activeRaw) : null,
+          stats: publicStatsDoc || buildPublicImpactSummary(docs),
+        };
+      }
+    } catch (err) {
+      if (err?.code === 'permission-denied') publicListingsPermDenied = true;
+    }
+
+    if (publicStatsDoc) {
+      return {
+        available: true,
+        reason: null,
+        previewListing: null,
+        stats: publicStatsDoc,
+      };
+    }
+
+    try {
+      const q = query(collection(db, COLLECTIONS.FOOD_LISTINGS), limit(100));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const rawDocs = sortByNewest(snap.docs.map(normalizeListingDoc));
+        const activeRaw = rawDocs.find((item) => isActivePublicPreviewListing(item));
+        return {
+          available: true,
+          reason: null,
+          previewListing: activeRaw ? toPublicListingPreview(activeRaw) : null,
+          stats: buildPublicImpactSummary(rawDocs),
+        };
+      }
+    } catch {
+      // Expected permission-denied once hardened Firestore rules block guest reads on food_listings
+    }
+
+    return {
+      available: false,
+      reason:
+        publicStatsPermDenied && publicListingsPermDenied
+          ? 'permission-denied'
+          : 'not-synced',
+      previewListing: null,
+      stats: buildPublicImpactSummary([]),
+    };
+  })();
+
+  guestPreviewCache = { timestamp: now, promise: requestPromise };
+  requestPromise.catch(() => {
+    if (guestPreviewCache.promise === requestPromise) {
+      guestPreviewCache = { timestamp: 0, promise: null };
+    }
+  });
+  return requestPromise;
+}
+
+function getValidCoords(point) {
+  if (!point) return null;
+  const lat = Number(point.lat);
+  const lng = Number(point.lng);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180 ||
+    (lat === 0 && lng === 0)
+  ) {
+    return null;
+  }
+  return { lat, lng };
+}
+
+function selectClosestGuestListing(
+  docs,
+  { coords, city = '', area = '', pinCode = '', radiusKm = MAX_SEARCH_RADIUS_KM }
+) {
+  const nowMs = Date.now();
+  const active = (Array.isArray(docs) ? docs : []).filter((item) =>
+    isActivePublicPreviewListing(item, nowMs)
+  );
+
+  if (coords) {
+    const candidates = [];
+    for (const item of active) {
+      const exactCoords = getValidCoords(item.coordinates);
+      let distanceKm = null;
+      let withinRadius = false;
+
+      if (exactCoords) {
+        distanceKm = calculateDistanceKm(coords, exactCoords);
+        withinRadius = distanceKm !== null && distanceKm <= radiusKm;
+      } else {
+        const coarseHash = normalizeApproxGeohash(item.approxGeohash || item.geohash);
+        const bounds = coarseHash ? decodeGeohashBounds(coarseHash) : null;
+        if (bounds) {
+          const closestLat = Math.min(Math.max(coords.lat, bounds.minLat), bounds.maxLat);
+          const closestLng = Math.min(Math.max(coords.lng, bounds.minLng), bounds.maxLng);
+          const cellEdgeDist = calculateDistanceKm(coords, {
+            lat: closestLat,
+            lng: closestLng,
+          });
+          distanceKm = calculateDistanceKm(coords, {
+            lat: bounds.lat,
+            lng: bounds.lng,
+          });
+          withinRadius = cellEdgeDist !== null && cellEdgeDist <= radiusKm;
+        }
+      }
+
+      if (withinRadius && distanceKm !== null) {
+        candidates.push({ item, dist: distanceKm });
+      }
+    }
+
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => {
+        if (a.dist !== b.dist) return a.dist - b.dist;
+        return new Date(b.item.createdAt) - new Date(a.item.createdAt);
+      });
+      const approxDist = Math.max(0.2, Math.round(candidates[0].dist * 10) / 10);
+      const preview = toGuestSafeListingPreview(candidates[0].item);
+      delete preview.approxGeohash;
+      return {
+        listing: preview,
+        distanceKm: approxDist,
+        distanceLabel: `~${formatDistanceKm(approxDist)} away`,
+        matchType: 'coordinates',
+      };
+    }
+  }
+
+  if (city || area || pinCode) {
+    const matches = active
+      .filter((item) => matchesManualLocationQuery(item, { city, area, pinCode }))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+    if (matches.length > 0) {
+      const preview = toGuestSafeListingPreview(matches[0]);
+      delete preview.approxGeohash;
+      return {
+        listing: preview,
+        distanceKm: null,
+        distanceLabel: 'In your area',
+        matchType: 'neighborhood',
+      };
+    }
+  }
+
+  return {
+    listing: null,
+    distanceKm: null,
+    distanceLabel: null,
+    matchType: null,
+  };
+}
+
+/**
+ * Discovers at most ONE publicly safe nearby food listing for unauthenticated guests.
+ * Visitor coordinates are sent only in memory via POST (never in URLs or browser storage).
+ */
+export async function fetchGuestNearbyListing({
+  coords = null,
+  city = '',
+  area = '',
+  pinCode = '',
+  radiusKm = MAX_SEARCH_RADIUS_KM,
+} = {}) {
+  const validCoords = getValidCoords(coords);
+  const safeCity = String(city || '').trim().slice(0, 80);
+  const safeArea = String(area || '').trim().slice(0, 100);
+  const safePinCode = String(pinCode || '').trim().slice(0, 20);
+  const effectiveRadiusKm = clampSearchRadiusKm(radiusKm, MAX_SEARCH_RADIUS_KM);
+
+  if (!validCoords && !safeCity && !safeArea && !safePinCode) {
+    return {
+      available: true,
+      listing: null,
+      distanceKm: null,
+      distanceLabel: null,
+      searchRadiusKm: effectiveRadiusKm,
+      matchType: null,
+    };
+  }
+
+  // 1) Prefer trusted server endpoint (/api/public/nearby) using POST body so coordinates stay out of URLs
+  try {
+    const res = await fetch('/api/public/nearby', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({
+        ...(validCoords ? { lat: validCoords.lat, lng: validCoords.lng } : {}),
+        city: safeCity,
+        area: safeArea,
+        pinCode: safePinCode,
+        radiusKm: effectiveRadiusKm,
+      }),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.configured) {
+        const sanitized = data.listing
+          ? toGuestSafeListingPreview(data.listing)
+          : null;
+        if (sanitized) delete sanitized.approxGeohash;
+        return {
+          available: true,
+          listing: sanitized,
+          distanceKm: data.distanceKm ?? null,
+          distanceLabel: data.distanceLabel ?? null,
+          searchRadiusKm: data.searchRadiusKm ?? effectiveRadiusKm,
+          matchType: data.matchType ?? null,
+        };
+      }
+    }
+  } catch {
+    // Fall back to sanitized public_listings query
+  }
+
+  // 2) Public sanitized projection (`public_listings` with coarse 5-char approxGeohash)
+  try {
+    const snap = await getDocs(
+      query(collection(db, COLLECTIONS.PUBLIC_LISTINGS), limit(100))
+    );
+    const docs = snap.empty ? [] : sortByNewest(snap.docs.map(normalizeListingDoc));
+    const best = selectClosestGuestListing(docs, {
+      coords: validCoords,
+      city: safeCity,
+      area: safeArea,
+      pinCode: safePinCode,
+      radiusKm: effectiveRadiusKm,
+    });
+    return {
+      available: true,
+      ...best,
+      searchRadiusKm: effectiveRadiusKm,
+    };
+  } catch {
+    // Expected permission-denied if updated public_listings rules are not yet deployed
+  }
+
+  // 3) Legacy fallback only if the project's Firestore rules still permit guest reads on food_listings
+  try {
+    const snap = await getDocs(
+      query(collection(db, COLLECTIONS.FOOD_LISTINGS), limit(100))
+    );
+    const docs = snap.empty ? [] : sortByNewest(snap.docs.map(normalizeListingDoc));
+    const best = selectClosestGuestListing(docs, {
+      coords: validCoords,
+      city: safeCity,
+      area: safeArea,
+      pinCode: safePinCode,
+      radiusKm: effectiveRadiusKm,
+    });
+    return {
+      available: true,
+      ...best,
+      searchRadiusKm: effectiveRadiusKm,
+    };
+  } catch {
+    // Expected permission-denied under hardened Firestore rules
+  }
+
+  return {
+    available: false,
+    listing: null,
+    distanceKm: null,
+    distanceLabel: null,
+    searchRadiusKm: effectiveRadiusKm,
+    matchType: null,
+  };
 }
 
 function isListingActiveForDiscovery(listing, nowMs = Date.now()) {
@@ -322,6 +806,9 @@ export async function createFoodListing(payload, currentUser) {
     createdAt: serverTimestamp(),
   });
 
+  await syncPublicListingMirror(docRef.id, firestoreRecord);
+  await syncPublicCommunityStats();
+
   return {
     id: docRef.id,
     ...firestoreRecord,
@@ -357,9 +844,21 @@ export async function updateFoodListingStatus(
     status: nextStatus,
     ...extraFields,
   });
+
+  try {
+    await updateDoc(doc(db, COLLECTIONS.PUBLIC_LISTINGS, listingId), {
+      status: nextStatus,
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking mirror sync
+  }
+  await syncPublicCommunityStats();
 }
 
 export async function deleteFoodListing(listingId) {
   if (!listingId) return;
+  await deletePublicListingMirror(listingId);
   await deleteDoc(doc(db, COLLECTIONS.FOOD_LISTINGS, listingId));
+  await syncPublicCommunityStats();
 }

@@ -1,9 +1,10 @@
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { Hero } from '@/sections/Hero';
-import { HowItWorks } from '@/sections/HowItWorks';
 import { Impact } from '@/sections/Impact';
-import { Testimonials } from '@/sections/Testimonials';
+import { FeaturedListings } from '@/sections/FeaturedListings';
+import { HowItWorks } from '@/sections/HowItWorks';
+import { FinalCTA } from '@/sections/FinalCTA';
 
 export default function LandingPage() {
   return (
@@ -11,9 +12,10 @@ export default function LandingPage() {
       <Navbar />
       <main className="flex-1">
         <Hero />
-        <HowItWorks />
         <Impact />
-        <Testimonials />
+        <FeaturedListings />
+        <HowItWorks />
+        <FinalCTA />
       </main>
       <Footer />
     </div>

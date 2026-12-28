@@ -19,6 +19,8 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { GradientText } from '@/components/shared/GradientText';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { ROUTES } from '@/lib/constants/routes';
 import { ImageWithFallback } from '@/assets/ImageWithFallback';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -93,10 +95,7 @@ export default function DashboardOverviewPage() {
   const [latestClaimListing, setLatestClaimListing] = useState(null);
   const [selectedFoodDetails, setSelectedFoodDetails] = useState(null);
 
-  // B. Single latest food listing posted by user (any status)
   const latestListing = donorListings[0] || null;
-
-  // C. Single latest claim made by user
   const latestClaim = reservations[0] || null;
 
   useEffect(() => {
@@ -149,7 +148,6 @@ export default function DashboardOverviewPage() {
     };
   }, [latestClaim, latestClaimListing]);
 
-  // E. Concise incoming requests summary on donor listings needing attention
   const incomingRequestsSummary = useMemo(() => {
     const active = donorListings.filter(
       (item) =>
@@ -189,26 +187,26 @@ export default function DashboardOverviewPage() {
     [incomingRequestsSummary]
   );
 
-  // D. Nearby food preview (top 3 within default 5 km radius)
   const nearbyPreview = useMemo(() => nearbyListings.slice(0, 3), [nearbyListings]);
-
-  // F. Recent activity feed (compact, up to 4 important events from notifications)
   const recentActivity = useMemo(() => notifications.slice(0, 4), [notifications]);
+
+  const displayName = profile?.displayName || 'Neighbor';
 
   if (donorLoading && reservationsLoading && metricsLoading) {
     return <Loading variant="dashboard" label="Loading overview" rows={3} />;
   }
 
   return (
-    <div className="space-y-7">
-      {/* Compact Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border">
-        <div className="space-y-1">
+    <div className="space-y-8">
+      {/* Minimalist Personalized Greeting Header */}
+      <header className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border/80">
+        <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground tracking-wide">
             Workspace / Overview
           </p>
-          <h1 className="font-display text-3xl font-semibold text-foreground tracking-tight">
-            Welcome back, {profile?.displayName || 'Neighbor'}
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
+            Welcome back,{' '}
+            <GradientText variant="cool">{displayName}</GradientText>
           </h1>
           <p className="text-sm text-muted-foreground">
             Your community impact, latest food share, active claim, and nearby meals at a glance.
@@ -216,35 +214,34 @@ export default function DashboardOverviewPage() {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <Button asChild variant="outline" size="sm" className="whitespace-nowrap">
+          <Button asChild variant="outline" size="sm" className="bg-card whitespace-nowrap">
             <Link href={ROUTES.FOOD}>
-              <UtensilsCrossed className="w-4 h-4 mr-1.5 text-muted-foreground" />
+              <UtensilsCrossed className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
               Browse Food
             </Link>
           </Button>
-          <Button asChild size="sm" className="whitespace-nowrap">
+          <Button asChild size="sm" variant="emerald" className="whitespace-nowrap">
             <Link href={ROUTES.DONATE}>
-              <PlusCircle className="w-4 h-4 mr-1.5" />
+              <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
               Donate Food
             </Link>
           </Button>
         </div>
       </header>
 
-      {/* A. Impact Metrics */}
+      {/* A. Community Impact Statistics */}
       <ImpactCards totals={metrics?.totals} />
 
       {/* B. Latest Food Listing & C. Latest Claim */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-        {/* B. Latest Food Listing */}
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4">
+        <div className="rounded-[22px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-lg border border-primary/20 bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-full border border-blue-100 bg-blue-50 text-[#3B82F6] dark:bg-blue-950/60 dark:border-blue-900/60 flex items-center justify-center shrink-0">
                 <ClipboardList className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-foreground leading-snug">
+                <h2 className="font-display text-base font-semibold text-foreground leading-snug">
                   Latest Food Listing
                 </h2>
                 <p className="text-xs text-muted-foreground truncate">
@@ -254,7 +251,7 @@ export default function DashboardOverviewPage() {
             </div>
             <Link
               href={ROUTES.MY_LISTINGS}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-[#16A34A] transition-colors whitespace-nowrap shrink-0"
             >
               <span>View All</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -271,9 +268,9 @@ export default function DashboardOverviewPage() {
               actionHref={ROUTES.DONATE}
             />
           ) : (
-            <div className="rounded-lg border border-border bg-background/60 p-4 space-y-3 flex-1 flex flex-col justify-between">
+            <div className="rounded-[18px] border border-border bg-secondary/40 p-4 space-y-3.5 flex-1 flex flex-col justify-between">
               <div className="flex items-start gap-3.5">
-                <div className="w-20 h-20 rounded-lg border border-border bg-muted overflow-hidden shrink-0">
+                <div className="w-20 h-20 rounded-[14px] border border-border bg-muted overflow-hidden shrink-0">
                   <ImageWithFallback
                     src={latestListing.imageUrl || '/images/food-homemade-pasta.jpg'}
                     alt={latestListing.title}
@@ -282,22 +279,21 @@ export default function DashboardOverviewPage() {
                   />
                 </div>
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                    <span>{getCategoryLabel(latestListing.category)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{latestListing.servings} servings</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Posted {formatRelativeTime(latestListing.createdAt)}</span>
-                  </div>
-                  <h3 className="text-sm font-semibold text-foreground line-clamp-1">
+                  <p className="text-xs text-muted-foreground tabular-nums truncate">
+                    {getCategoryLabel(latestListing.category)} ·{' '}
+                    {latestListing.servings} servings ·{' '}
+                    {formatRelativeTime(latestListing.createdAt)}
+                  </p>
+                  <h3 className="font-display text-sm font-semibold text-foreground line-clamp-1">
                     {latestListing.title}
                   </h3>
                   <div className="pt-0.5">
                     {latestListing.status === LISTING_STATUS.AVAILABLE &&
                     !isListingExpired(latestListing) ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                        {getListingStatusLabel(latestListing.status)}
-                      </span>
+                      <StatusBadge
+                        status={LISTING_STATUS.AVAILABLE}
+                        label={getListingStatusLabel(latestListing.status)}
+                      />
                     ) : (
                       <ReservationStatus
                         status={
@@ -312,7 +308,7 @@ export default function DashboardOverviewPage() {
                 </div>
               </div>
 
-              <div className="pt-2.5 border-t border-border/70 flex items-center justify-between gap-2 text-xs">
+              <div className="pt-3 border-t border-border/70 flex items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground truncate">
                   {latestListing.neighborhood || 'Neighborhood'} ·{' '}
                   {isListingExpired(latestListing) ? 'Expired' : 'Best before'}{' '}
@@ -320,7 +316,7 @@ export default function DashboardOverviewPage() {
                 </span>
                 <Link
                   href={ROUTES.MY_LISTINGS}
-                  className="font-medium text-primary hover:underline shrink-0"
+                  className="font-medium text-foreground hover:text-[#16A34A] shrink-0"
                 >
                   Manage →
                 </Link>
@@ -329,15 +325,14 @@ export default function DashboardOverviewPage() {
           )}
         </div>
 
-        {/* C. Latest Claim */}
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4">
+        <div className="rounded-[22px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-lg border border-sage-500/25 bg-sage-500/10 text-sage-700 dark:text-sage-300 flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-full border border-emerald-100 bg-emerald-50 text-[#16A34A] dark:bg-emerald-950/60 dark:border-emerald-900/60 flex items-center justify-center shrink-0">
                 <ShoppingBag className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-foreground leading-snug">
+                <h2 className="font-display text-base font-semibold text-foreground leading-snug">
                   Latest Claim
                 </h2>
                 <p className="text-xs text-muted-foreground truncate">
@@ -347,7 +342,7 @@ export default function DashboardOverviewPage() {
             </div>
             <Link
               href={ROUTES.MY_CLAIMS}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-[#16A34A] transition-colors whitespace-nowrap shrink-0"
             >
               <span>View All</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -364,9 +359,9 @@ export default function DashboardOverviewPage() {
               actionHref={ROUTES.FOOD}
             />
           ) : (
-            <div className="rounded-lg border border-border bg-background/60 p-4 space-y-3 flex-1 flex flex-col justify-between">
+            <div className="rounded-[18px] border border-border bg-secondary/40 p-4 space-y-3.5 flex-1 flex flex-col justify-between">
               <div className="flex items-start gap-3.5">
-                <div className="w-20 h-20 rounded-lg border border-border bg-muted overflow-hidden shrink-0">
+                <div className="w-20 h-20 rounded-[14px] border border-border bg-muted overflow-hidden shrink-0">
                   <ImageWithFallback
                     src={latestClaimResolved.imageUrl}
                     alt={latestClaimResolved.listingTitle}
@@ -375,12 +370,11 @@ export default function DashboardOverviewPage() {
                   />
                 </div>
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                    <span>From {latestClaimResolved.donorName}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Claimed {formatRelativeTime(latestClaimResolved.createdAt)}</span>
-                  </div>
-                  <h3 className="text-sm font-semibold text-foreground line-clamp-1">
+                  <p className="text-xs text-muted-foreground tabular-nums truncate">
+                    From {latestClaimResolved.donorName} ·{' '}
+                    {formatRelativeTime(latestClaimResolved.createdAt)}
+                  </p>
+                  <h3 className="font-display text-sm font-semibold text-foreground line-clamp-1">
                     {latestClaimResolved.listingTitle}
                   </h3>
                   <div className="pt-0.5">
@@ -400,7 +394,7 @@ export default function DashboardOverviewPage() {
                 </div>
               </div>
 
-              <div className="pt-2.5 border-t border-border/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-2 text-xs">
                 {latestClaimResolved.unlocked && latestClaimResolved.pickupAddress ? (
                   <span className="text-foreground truncate max-w-[260px]">
                     Pickup: {latestClaimResolved.pickupAddress}
@@ -418,7 +412,7 @@ export default function DashboardOverviewPage() {
                       href={latestClaimResolved.directionsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                      className="inline-flex items-center gap-1 font-medium text-[#3B82F6] hover:underline"
                     >
                       <Navigation className="w-3 h-3" />
                       Directions
@@ -426,7 +420,7 @@ export default function DashboardOverviewPage() {
                   )}
                   <Link
                     href={ROUTES.MY_CLAIMS}
-                    className="font-medium text-primary hover:underline"
+                    className="font-medium text-foreground hover:text-[#16A34A]"
                   >
                     View Claim →
                   </Link>
@@ -437,15 +431,15 @@ export default function DashboardOverviewPage() {
         </div>
       </section>
 
-      {/* D. Nearby Food Preview (within default 5 km radius) */}
+      {/* D. Nearby Food Preview */}
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg border border-primary/20 bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-full border border-violet-100 bg-violet-50 text-[#8B5CF6] dark:bg-violet-950/60 dark:border-violet-900/60 flex items-center justify-center shrink-0">
               <MapPin className="w-4 h-4" />
             </span>
             <div>
-              <h2 className="text-base font-semibold text-foreground leading-snug">
+              <h2 className="font-display text-lg font-semibold text-foreground leading-snug">
                 Nearby Food Within {DEFAULT_SEARCH_RADIUS_KM} km
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -460,6 +454,7 @@ export default function DashboardOverviewPage() {
             <Button
               variant="outline"
               size="sm"
+              className="bg-card"
               onClick={() => detectLocation()}
               disabled={locating}
             >
@@ -468,7 +463,7 @@ export default function DashboardOverviewPage() {
             </Button>
             <Link
               href={ROUTES.FOOD}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-[#16A34A] transition-colors whitespace-nowrap"
             >
               <span>View All</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -477,7 +472,10 @@ export default function DashboardOverviewPage() {
         </div>
 
         {locating && needsLocation ? (
-          <Loading label={`Detecting nearby food within ${DEFAULT_SEARCH_RADIUS_KM} km`} rows={1} />
+          <Loading
+            label={`Detecting nearby food within ${DEFAULT_SEARCH_RADIUS_KM} km`}
+            rows={1}
+          />
         ) : needsLocation ? (
           <EmptyState
             compact
@@ -503,7 +501,7 @@ export default function DashboardOverviewPage() {
             actionHref={ROUTES.FOOD}
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {nearbyPreview.map((item) => (
               <FoodCard
                 key={item.id}
@@ -521,20 +519,19 @@ export default function DashboardOverviewPage() {
 
       {/* E. Incoming Requests & F. Recent Activity */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-        {/* E. Incoming Requests Summary */}
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4">
+        <div className="rounded-[22px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-lg border border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-full border border-amber-100 bg-amber-50 text-[#F59E0B] dark:bg-amber-950/60 dark:border-amber-900/60 flex items-center justify-center shrink-0">
                 <HandHeart className="w-4 h-4" />
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-semibold text-foreground leading-snug">
+                  <h2 className="font-display text-base font-semibold text-foreground leading-snug">
                     Incoming Requests
                   </h2>
                   {pendingIncomingCount > 0 && (
-                    <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-200 tabular-nums">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-200 tabular-nums">
                       {pendingIncomingCount} pending
                     </span>
                   )}
@@ -546,7 +543,7 @@ export default function DashboardOverviewPage() {
             </div>
             <Link
               href={ROUTES.MY_LISTINGS}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-[#16A34A] transition-colors whitespace-nowrap shrink-0"
             >
               <span>Manage</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -558,19 +555,19 @@ export default function DashboardOverviewPage() {
               compact
               icon={PackageCheck}
               title="No incoming requests needing attention"
-              description="When neighbors claim your posted meals, their requests will be summarized here."
+              description="When neighbors claim your posted meals, their requests appear here."
               actionLabel="View My Listings"
               actionHref={ROUTES.MY_LISTINGS}
             />
           ) : (
-            <div className="divide-y divide-border rounded-lg border border-border bg-background/60 overflow-hidden">
+            <div className="divide-y divide-border/80 rounded-[18px] border border-border bg-secondary/40 overflow-hidden">
               {incomingRequestsSummary.slice(0, 3).map(({ listing, claimantName, requestedAt }) => (
                 <div
                   key={listing.id}
                   className="p-3.5 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-md border border-border bg-muted overflow-hidden shrink-0">
+                    <div className="w-10 h-10 rounded-xl border border-border bg-muted overflow-hidden shrink-0">
                       <ImageWithFallback
                         src={listing.imageUrl || '/images/food-homemade-pasta.jpg'}
                         alt={listing.title}
@@ -590,7 +587,7 @@ export default function DashboardOverviewPage() {
                   </div>
                   <Link
                     href={ROUTES.MY_LISTINGS}
-                    className="text-xs font-medium text-primary hover:underline shrink-0"
+                    className="text-xs font-medium text-foreground hover:text-[#16A34A] shrink-0"
                   >
                     Review
                   </Link>
@@ -600,15 +597,14 @@ export default function DashboardOverviewPage() {
           )}
         </div>
 
-        {/* F. Recent Activity */}
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4">
+        <div className="rounded-[22px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-lg border border-border bg-muted text-foreground flex items-center justify-center shrink-0">
-                <Activity className="w-4 h-4 text-primary" />
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-full border border-pink-100 bg-pink-50 text-[#EC4899] dark:bg-pink-950/60 dark:border-pink-900/60 flex items-center justify-center shrink-0">
+                <Activity className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-foreground leading-snug">
+                <h2 className="font-display text-base font-semibold text-foreground leading-snug">
                   Recent Activity
                 </h2>
                 <p className="text-xs text-muted-foreground truncate">
@@ -618,7 +614,7 @@ export default function DashboardOverviewPage() {
             </div>
             <Link
               href={ROUTES.NOTIFICATIONS}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-[#16A34A] transition-colors whitespace-nowrap shrink-0"
             >
               <span>View All</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -637,7 +633,7 @@ export default function DashboardOverviewPage() {
               actionHref={ROUTES.NOTIFICATIONS}
             />
           ) : (
-            <div className="divide-y divide-border rounded-lg border border-border bg-background/60 overflow-hidden">
+            <div className="divide-y divide-border/80 rounded-[18px] border border-border bg-secondary/40 overflow-hidden">
               {recentActivity.map((event) => {
                 const isComplete =
                   event.eventType === 'receipt_confirmed' ||
@@ -648,14 +644,14 @@ export default function DashboardOverviewPage() {
                   <Link
                     key={event.id}
                     href={href}
-                    className="p-3.5 flex items-start justify-between gap-3 hover:bg-muted/40 transition-colors"
+                    className="p-3.5 flex items-start justify-between gap-3 hover:bg-card transition-colors"
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <span className="mt-0.5 shrink-0 text-primary">
+                      <span className="mt-0.5 shrink-0">
                         {isComplete ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                          <CheckCircle2 className="w-4 h-4 text-[#16A34A]" />
                         ) : (
-                          <Bell className="w-4 h-4" />
+                          <Bell className="w-4 h-4 text-[#8B5CF6]" />
                         )}
                       </span>
                       <div className="min-w-0">

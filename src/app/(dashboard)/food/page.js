@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { GradientText } from '@/components/shared/GradientText';
 import { ROUTES } from '@/lib/constants/routes';
 import {
   clampSearchRadiusKm,
@@ -29,6 +30,7 @@ import { formatDistanceKm } from '@/features/discovery/utils/distanceCalculator'
 import { FoodFilters } from '@/features/food-listings/components/FoodFilters';
 import { FoodCard } from '@/features/food-listings/components/FoodCard';
 import { FoodDetails } from '@/features/food-listings/components/FoodDetails';
+import { getCategoryLabel } from '@/features/food-listings/constants/foodCategories';
 import { Loading } from '@/components/common/Loading';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -58,11 +60,25 @@ export default function UnifiedBrowseFoodPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [category, setCategory] = useState('all');
+  const [dietaryFilter, setDietaryFilter] = useState('');
+  const [sortBy, setSortBy] = useState('nearest');
   const [selectedListing, setSelectedListing] = useState(null);
   const [detailsListing, setDetailsListing] = useState(null);
   const [manualQuery, setManualQuery] = useState('');
   const [mobilePanel, setMobilePanel] = useState('split');
   const cardRefs = useRef(new Map());
+
+  // Sync optional ?q=, ?category=, and ?dietary= query params from homepage shortcuts
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const qParam = params.get('q');
+    const catParam = params.get('category');
+    const dietaryParam = params.get('dietary');
+    if (qParam) setSearchQuery(qParam);
+    if (catParam) setCategory(catParam);
+    if (dietaryParam) setDietaryFilter(dietaryParam.toLowerCase());
+  }, []);
 
   const showFallbackSearch =
     !isGpsActive ||
@@ -70,19 +86,66 @@ export default function UnifiedBrowseFoodPage() {
     permissionState === 'unsupported' ||
     permissionState === 'unavailable';
 
+  const handleCategoryChange = (nextCategory) => {
+    setCategory(nextCategory);
+    if (nextCategory !== 'vegetarian') {
+      setDietaryFilter('');
+    }
+  };
+
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return listings.filter((item) => {
-      if (category !== 'all' && item.category !== category) return false;
+    const list = listings.filter((item) => {
+      if (category === 'vegetarian') {
+        const tags = Array.isArray(item.dietaryTags)
+          ? item.dietaryTags.map((t) => String(t).toLowerCase())
+          : [];
+        const isVegMatch =
+          item.category === 'vegetarian' ||
+          tags.includes('vegetarian') ||
+          tags.includes('vegan') ||
+          (dietaryFilter && tags.includes(dietaryFilter));
+        if (!isVegMatch) return false;
+      } else if (category !== 'all' && item.category !== category) {
+        return false;
+      } else if (dietaryFilter) {
+        const tags = Array.isArray(item.dietaryTags)
+          ? item.dietaryTags.map((t) => String(t).toLowerCase())
+          : [];
+        if (!tags.includes(dietaryFilter)) return false;
+      }
+
       if (!q) return true;
+      const categoryLabel = getCategoryLabel(item.category).toLowerCase();
       return (
         item.title?.toLowerCase().includes(q) ||
         item.description?.toLowerCase().includes(q) ||
         item.neighborhood?.toLowerCase().includes(q) ||
-        item.donorName?.toLowerCase().includes(q)
+        item.donorName?.toLowerCase().includes(q) ||
+        categoryLabel.includes(q)
       );
     });
-  }, [listings, searchQuery, category]);
+
+    const sorted = [...list];
+    if (sortBy === 'expiring') {
+      sorted.sort((a, b) => {
+        const aTime = a.bestBefore ? new Date(a.bestBefore).getTime() : Infinity;
+        const bTime = b.bestBefore ? new Date(b.bestBefore).getTime() : Infinity;
+        return aTime - bTime;
+      });
+    } else if (sortBy === 'newest') {
+      sorted.sort((a, b) => {
+        const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return bTime - aTime;
+      });
+    } else {
+      sorted.sort(
+        (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity)
+      );
+    }
+    return sorted;
+  }, [listings, searchQuery, category, dietaryFilter, sortBy]);
 
   useEffect(() => {
     if (!selectedListing?.id) return;
@@ -119,16 +182,17 @@ export default function UnifiedBrowseFoodPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
-        <div>
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border/80">
+        <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">
             Workspace / Browse Food
           </p>
-          <h1 className="font-display text-3xl font-semibold text-foreground mt-1">
-            Browse Nearby Food
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
+            Nearby <GradientText>food discovery</GradientText>
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Discover available surplus meals within {effectiveRadiusKm} km of your GPS location (up to {MAX_SEARCH_RADIUS_KM} km).
+          <p className="text-sm text-muted-foreground">
+            Available surplus meals within {effectiveRadiusKm} km of your location (up to{' '}
+            {MAX_SEARCH_RADIUS_KM} km).
           </p>
         </div>
 
@@ -138,24 +202,27 @@ export default function UnifiedBrowseFoodPage() {
             size="sm"
             onClick={() => detectLocation()}
             disabled={locating}
+            className="bg-card"
           >
-            <Crosshair className="w-4 h-4 mr-1.5" />
+            <Crosshair className="w-3.5 h-3.5 mr-1.5" />
             {locating ? 'Locating...' : 'Refresh GPS'}
           </Button>
-          <Button asChild size="sm" className="whitespace-nowrap">
+          <Button asChild size="sm" variant="emerald" className="whitespace-nowrap">
             <Link href={ROUTES.DONATE}>
-              <PlusCircle className="w-4 h-4 mr-1.5" />
-              Post Surplus Food
+              <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
+              Donate Food
             </Link>
           </Button>
         </div>
       </header>
 
-      {/* GPS location status + radius selector + fallback search only if GPS unavailable */}
-      <section className="rounded-xl border border-border bg-card p-4 shadow-xs space-y-3">
+      {/* GPS location bar + pill radius selector */}
+      <section className="rounded-[20px] border border-border bg-card p-4 sm:p-5 shadow-soft space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-2.5 text-sm min-w-0">
-            <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5 sm:mt-0" />
+            <span className="w-8 h-8 rounded-full bg-blue-50 border border-blue-100 dark:bg-blue-950/60 dark:border-blue-900/60 text-[#3B82F6] flex items-center justify-center shrink-0">
+              <MapPin className="w-4 h-4" />
+            </span>
             <div className="min-w-0">
               {locating && !location ? (
                 <p className="text-muted-foreground">
@@ -163,9 +230,14 @@ export default function UnifiedBrowseFoodPage() {
                 </p>
               ) : location ? (
                 <p className="text-foreground font-medium truncate">
-                  Showing available listings within{' '}
-                  <span className="tabular-nums">{effectiveRadiusKm} km</span> of{' '}
-                  <span className="text-primary">{location.name}</span>
+                  Within{' '}
+                  <span className="tabular-nums font-semibold">
+                    {effectiveRadiusKm} km
+                  </span>{' '}
+                  of{' '}
+                  <span className="font-semibold text-[#16A34A]">
+                    {location.name}
+                  </span>
                   {isGpsActive && (
                     <span className="ml-2 text-xs font-normal text-muted-foreground">
                       · Live GPS (auto-updates every 30s)
@@ -182,9 +254,11 @@ export default function UnifiedBrowseFoodPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <span className="text-xs text-muted-foreground">Radius:</span>
+            <span className="text-xs font-medium text-muted-foreground">
+              Radius:
+            </span>
             <div
-              className="inline-flex items-center rounded-lg border border-border bg-muted/60 p-0.5"
+              className="inline-flex items-center rounded-full border border-border bg-secondary/70 p-0.5"
               role="group"
               aria-label="Search radius in kilometers"
             >
@@ -193,9 +267,9 @@ export default function UnifiedBrowseFoodPage() {
                   key={opt}
                   type="button"
                   onClick={() => setRadiusKm(clampSearchRadiusKm(opt))}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md tabular-nums transition-colors ${
+                  className={`px-3 py-1 text-xs font-medium rounded-full tabular-nums transition-colors cursor-pointer ${
                     effectiveRadiusKm === opt
-                      ? 'bg-background text-foreground shadow-xs'
+                      ? 'bg-card text-foreground shadow-2xs border border-border/80'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -207,7 +281,7 @@ export default function UnifiedBrowseFoodPage() {
         </div>
 
         {showFallbackSearch && (
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-border/70">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-border/70">
             <p className="text-xs text-muted-foreground">
               GPS fallback: search a neighborhood if location access is blocked or unavailable.
             </p>
@@ -216,12 +290,12 @@ export default function UnifiedBrowseFoodPage() {
               className="flex items-center gap-2 w-full lg:w-auto lg:min-w-[320px]"
             >
               <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <Input
                   value={manualQuery}
                   onChange={(e) => setManualQuery(e.target.value)}
                   placeholder="Enter neighborhood or city..."
-                  className="pl-8 h-9 text-xs bg-input-background"
+                  className="pl-9 h-9 text-xs"
                   aria-label="Search fallback neighborhood or city"
                 />
               </div>
@@ -238,8 +312,10 @@ export default function UnifiedBrowseFoodPage() {
           </div>
         )}
 
-        {(locationError || permissionState === 'denied' || permissionState === 'unsupported') && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-amber-300/60 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-800/50 px-3 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+        {(locationError ||
+          permissionState === 'denied' ||
+          permissionState === 'unsupported') && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl border border-amber-300/60 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-800/50 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200">
             <div className="flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
@@ -252,7 +328,7 @@ export default function UnifiedBrowseFoodPage() {
                 type="button"
                 onClick={() => detectLocation()}
                 disabled={locating}
-                className="inline-flex items-center gap-1 font-semibold underline shrink-0 self-start sm:self-center"
+                className="inline-flex items-center gap-1 font-semibold underline shrink-0 self-start sm:self-center cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" />
                 Retry GPS
@@ -266,16 +342,19 @@ export default function UnifiedBrowseFoodPage() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         category={category}
-        onCategoryChange={setCategory}
+        onCategoryChange={handleCategoryChange}
+        sortBy={sortBy}
+        onSortChange={setSortBy}
         hideStatusFilter
       />
 
       {/* Mobile view mode switcher */}
       <div className="flex lg:hidden items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground tabular-nums">
-          {filtered.length} available {filtered.length === 1 ? 'listing' : 'listings'} within {effectiveRadiusKm} km
+          {filtered.length} available {filtered.length === 1 ? 'listing' : 'listings'}{' '}
+          within {effectiveRadiusKm} km
         </p>
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-muted">
+        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-secondary border border-border">
           {[
             { id: 'split', label: 'Both' },
             { id: 'map', label: 'Map', icon: MapIcon },
@@ -285,9 +364,9 @@ export default function UnifiedBrowseFoodPage() {
               key={mode.id}
               type="button"
               onClick={() => setMobilePanel(mode.id)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+              className={`px-3 py-1 text-xs font-medium rounded-full transition-colors ${
                 mobilePanel === mode.id
-                  ? 'bg-background text-foreground shadow-xs'
+                  ? 'bg-card text-foreground shadow-2xs'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -298,49 +377,53 @@ export default function UnifiedBrowseFoodPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Interactive Map (Standard + Satellite) — GPS marker + radius synced */}
         <div
           className={`lg:col-span-6 lg:sticky lg:top-6 min-w-0 ${
             mobilePanel === 'list' ? 'hidden lg:block' : 'block'
           }`}
         >
-          <FoodMap
-            center={location}
-            listings={filtered}
-            radiusKm={effectiveRadiusKm}
-            selectedListing={selectedListing}
-            onSelectListing={handleSelectFromMap}
-            onOpenDetails={setDetailsListing}
-            className="lg:h-[560px]"
-          />
+          <div className="rounded-[24px] overflow-hidden border border-border shadow-soft bg-card">
+            <FoodMap
+              center={location}
+              listings={filtered}
+              radiusKm={effectiveRadiusKm}
+              selectedListing={selectedListing}
+              onSelectListing={handleSelectFromMap}
+              onOpenDetails={setDetailsListing}
+              className="lg:h-[580px]"
+            />
+          </div>
         </div>
 
-        {/* Synchronized Available Food Cards */}
         <div
           className={`lg:col-span-6 min-w-0 space-y-4 ${
             mobilePanel === 'map' ? 'hidden lg:block' : 'block'
           }`}
         >
-          <div className="hidden lg:flex items-center justify-between text-xs text-muted-foreground">
+          <div className="hidden lg:flex items-center justify-between text-xs text-muted-foreground px-1">
             <span className="tabular-nums">
-              {filtered.length} available {filtered.length === 1 ? 'listing' : 'listings'} within{' '}
+              {filtered.length} available{' '}
+              {filtered.length === 1 ? 'listing' : 'listings'} within{' '}
               {effectiveRadiusKm} km
             </span>
             <button
               type="button"
               onClick={refresh}
               disabled={needsLocation || listingsLoading || listingsRefreshing}
-              className="inline-flex items-center gap-1 hover:text-foreground transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw
-                className={`w-3 h-3 ${listingsRefreshing ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 ${listingsRefreshing ? 'animate-spin' : ''}`}
               />
               {listingsRefreshing ? 'Updating...' : 'Refresh'}
             </button>
           </div>
 
           {locating && needsLocation ? (
-            <Loading label="Detecting your GPS location and nearby meals" rows={3} />
+            <Loading
+              label="Detecting your GPS location and nearby meals"
+              rows={3}
+            />
           ) : needsLocation ? (
             <EmptyState
               icon={MapPin}
@@ -350,7 +433,10 @@ export default function UnifiedBrowseFoodPage() {
               onAction={() => detectLocation()}
             />
           ) : listingsLoading ? (
-            <Loading label={`Searching nearby food within ${effectiveRadiusKm} km`} rows={3} />
+            <Loading
+              label={`Searching nearby food within ${effectiveRadiusKm} km`}
+              rows={3}
+            />
           ) : listingsError ? (
             <ErrorState description={listingsError} onRetry={refresh} />
           ) : filtered.length === 0 ? (
@@ -372,9 +458,10 @@ export default function UnifiedBrowseFoodPage() {
                     : 'Refresh Nearby'
               }
               onAction={() => {
-                if (searchQuery || category !== 'all') {
+                if (searchQuery || category !== 'all' || dietaryFilter) {
                   setSearchQuery('');
                   setCategory('all');
+                  setDietaryFilter('');
                 } else if (effectiveRadiusKm < MAX_SEARCH_RADIUS_KM) {
                   setRadiusKm(MAX_SEARCH_RADIUS_KM);
                 } else {

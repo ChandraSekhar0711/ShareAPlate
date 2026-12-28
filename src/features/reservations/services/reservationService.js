@@ -22,6 +22,7 @@ import {
 } from '@/features/food-listings/constants/foodCategories';
 import { parseBestBeforeMs } from '@/features/food-listings/utils/listingExpiry';
 import { createNotification } from '@/features/notifications/services/notificationService';
+import { syncPublicCommunityStats } from '@/features/food-listings/services/foodService';
 
 function toIsoTimestamp(value) {
   if (!value) return null;
@@ -352,6 +353,8 @@ export async function claimFoodListing(listing, user, claimantProfile = null) {
     }
   }
 
+  syncPublicCommunityStats().catch(() => {});
+
   return txResult.reservation;
 }
 
@@ -629,6 +632,8 @@ export async function rejectReservationByDonor({
     }
   }
 
+  syncPublicCommunityStats().catch(() => {});
+
   return txResult;
 }
 
@@ -884,6 +889,8 @@ export async function cancelReservedClaim({ reservationId = null, listingId = nu
     }
   }
 
+  syncPublicCommunityStats().catch(() => {});
+
   return {
     listingId: txResult.listingId,
     reservationId: txResult.reservationId,
@@ -1005,6 +1012,8 @@ export async function confirmReceivedByClaimant({
       console.warn('Unable to notify donor of receipt confirmation:', err?.message || err);
     }
   }
+
+  syncPublicCommunityStats().catch(() => {});
 
   return {
     listingId: txResult.listingId,
@@ -1131,6 +1140,7 @@ export async function expireReservationIfOverdue({
         })
       )
     );
+    syncPublicCommunityStats().catch(() => {});
   }
 
   return txResult;

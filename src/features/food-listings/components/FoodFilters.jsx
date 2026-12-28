@@ -1,7 +1,8 @@
 'use client';
 
-import { Search, X } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { ArrowUpDown } from 'lucide-react';
+import { SearchBar } from '@/components/shared/SearchBar';
+import { CategoryFilter } from '@/components/shared/CategoryFilter';
 import { FOOD_CATEGORIES } from '../constants/foodCategories';
 
 export function FoodFilters({
@@ -11,33 +12,39 @@ export function FoodFilters({
   onCategoryChange,
   statusFilter,
   onStatusChange,
+  sortBy,
+  onSortChange,
   hideStatusFilter = false,
 }) {
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search by meal, donor, ingredient, or neighborhood..."
-            className="pl-9 pr-9 bg-input-background"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => onSearchChange('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
-              aria-label="Clear search"
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <SearchBar
+          value={searchQuery}
+          onChange={onSearchChange}
+          placeholder="Search meals, food categories, or locations..."
+          glow={false}
+          className="flex-1"
+        />
+
+        {onSortChange && (
+          <label className="relative inline-flex items-center shrink-0 self-start sm:self-center">
+            <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground pointer-events-none absolute left-3.5" />
+            <select
+              value={sortBy}
+              onChange={(e) => onSortChange(e.target.value)}
+              aria-label="Sort listings"
+              className="h-11 pl-9 pr-8 rounded-full border border-border bg-card text-xs sm:text-sm font-medium text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer appearance-none"
             >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+              <option value="nearest">Nearest first</option>
+              <option value="expiring">Expiring soon</option>
+              <option value="newest">Newest listed</option>
+            </select>
+          </label>
+        )}
 
         {!hideStatusFilter && onStatusChange && (
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-muted shrink-0 self-start">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full border border-border bg-secondary/70 shrink-0 self-start sm:self-center">
             {[
               { value: 'all', label: 'All' },
               { value: 'available', label: 'Available' },
@@ -49,9 +56,9 @@ export function FoodFilters({
                 key={tab.value}
                 type="button"
                 onClick={() => onStatusChange(tab.value)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`px-3.5 py-1.5 text-xs font-medium rounded-full transition-colors whitespace-nowrap cursor-pointer ${
                   statusFilter === tab.value
-                    ? 'bg-background text-foreground shadow-xs'
+                    ? 'bg-card text-foreground shadow-2xs border border-border/70'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -62,25 +69,11 @@ export function FoodFilters({
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-        {FOOD_CATEGORIES.map((item) => {
-          const active = category === item.value;
-          return (
-            <button
-              key={item.value}
-              type="button"
-              onClick={() => onCategoryChange(item.value)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 border ${
-                active
-                  ? 'border-primary bg-primary/10 text-foreground'
-                  : 'border-border bg-background text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      <CategoryFilter
+        categories={FOOD_CATEGORIES}
+        activeValue={category}
+        onChange={onCategoryChange}
+      />
     </div>
   );
 }

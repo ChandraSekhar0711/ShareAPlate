@@ -28,31 +28,35 @@ const STORIES = [
 
 export function Testimonials() {
   return (
-    <section className="bg-card">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 space-y-14">
+    <section className="bg-background">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-20 sm:py-24 space-y-14">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div className="max-w-2xl space-y-3">
-            <p className="text-xs font-medium text-muted-foreground">Community Voices</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-foreground">
+          <div className="max-w-xl space-y-2.5">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Community Voices
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
               Built on everyday trust between neighbors
             </h2>
           </div>
-          <Button asChild>
+          <Button asChild variant="emerald" size="lg">
             <Link href={ROUTES.REGISTER}>Join Your Neighborhood</Link>
           </Button>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8">
+        <div className="grid md:grid-cols-3 gap-6">
           {STORIES.map((story) => (
             <figure
               key={story.name}
-              className="rounded-xl border border-border bg-background p-6 flex flex-col justify-between space-y-6"
+              className="rounded-[22px] border border-border bg-card p-7 shadow-soft flex flex-col justify-between space-y-6"
             >
-              <blockquote className="text-sm text-foreground leading-relaxed">
+              <blockquote className="text-sm text-foreground/90 leading-relaxed">
                 &ldquo;{story.quote}&rdquo;
               </blockquote>
-              <figcaption className="pt-4 border-t border-border">
-                <p className="text-sm font-semibold text-foreground">{story.name}</p>
+              <figcaption className="pt-4 border-t border-border/80">
+                <p className="text-sm font-semibold text-foreground">
+                  {story.name}
+                </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {story.role} · {story.neighborhood}
                 </p>

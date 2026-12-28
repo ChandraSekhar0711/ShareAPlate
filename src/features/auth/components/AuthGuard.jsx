@@ -13,7 +13,9 @@ export function AuthGuard({ children }) {
 
   useEffect(() => {
     if (!loading && !user) {
-      router.replace(buildLoginRedirectUrl(pathname));
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      const target = `${pathname}${search || ''}`;
+      router.replace(buildLoginRedirectUrl(target));
     }
   }, [user, loading, pathname, router]);
 

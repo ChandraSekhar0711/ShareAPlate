@@ -14,6 +14,7 @@ import {
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useAuthGate } from '@/features/auth/hooks/useAuthGate';
 import {
   isListingDelivered,
   isListingReadyForPickup,
@@ -33,6 +34,7 @@ export function ClaimFoodButton({
   buttonDisabled = false,
 }) {
   const { user, profile } = useAuth();
+  const { requireAuth } = useAuthGate();
   const { reservations, claimFood, confirmReceived } = useReservations();
   const [busy, setBusy] = useState(false);
 
@@ -72,6 +74,12 @@ export function ClaimFoodButton({
     e.stopPropagation();
     if (isButtonDisabled) return;
 
+    const allowed = requireAuth(null, {
+      redirectTo: listing?.id ? `/?listing=${encodeURIComponent(listing.id)}` : '/food',
+      reason: 'Sign in to request a food pickup from this donor.',
+    });
+    if (!allowed) return;
+
     setBusy(true);
     try {
       const reservation = await claimFood(listing);
@@ -93,6 +101,12 @@ export function ClaimFoodButton({
   const handleConfirmReceived = async (e) => {
     e.stopPropagation();
     if (busy) return;
+
+    const allowed = requireAuth(null, {
+      redirectTo: '/my-claims',
+      reason: 'Sign in to confirm receipt of your claimed food.',
+    });
+    if (!allowed) return;
 
     setBusy(true);
     try {
@@ -167,6 +181,7 @@ export function ClaimFoodButton({
       return (
         <Button
           size={size}
+          variant="emerald"
           onClick={handleConfirmReceived}
           disabled={busy}
           className={`whitespace-nowrap ${className}`}
@@ -235,6 +250,7 @@ export function ClaimFoodButton({
   return (
     <Button
       size={size}
+      variant="emerald"
       onClick={handleClaim}
       disabled={isButtonDisabled}
       title={isOwnListing ? 'You cannot claim your own listing' : undefined}

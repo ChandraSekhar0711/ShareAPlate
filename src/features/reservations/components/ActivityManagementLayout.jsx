@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { ImageWithFallback } from '@/assets/ImageWithFallback';
+import { GradientText } from '@/components/shared/GradientText';
+import { SearchBar } from '@/components/shared/SearchBar';
+import { StatCard } from '@/components/shared/StatCard';
 import { Loading } from '@/components/common/Loading';
 import { EmptyState } from '@/components/common/EmptyState';
 
@@ -21,10 +23,10 @@ export function ActivityManagementCard({
   children,
 }) {
   return (
-    <article className="rounded-xl border border-border bg-card shadow-xs overflow-hidden transition-colors hover:border-foreground/20">
-      <div className="p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="w-full sm:w-36 h-44 sm:h-28 rounded-lg overflow-hidden bg-muted border border-border shrink-0 relative">
+    <article className="rounded-[20px] border border-border bg-card shadow-soft overflow-hidden transition-all duration-200 hover:border-foreground/15 hover:shadow-soft-lg">
+      <div className="p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row gap-5">
+          <div className="w-full sm:w-40 h-44 sm:h-30 rounded-[16px] overflow-hidden bg-muted shrink-0 relative">
             <ImageWithFallback
               src={imageUrl || '/images/food-homemade-pasta.jpg'}
               alt={title}
@@ -32,7 +34,7 @@ export function ActivityManagementCard({
               className="w-full h-full object-cover"
             />
             {distanceBadge && (
-              <span className="absolute top-2 left-2 inline-flex items-center px-2 py-0.5 rounded-md border border-border/80 bg-background/95 text-[11px] font-medium text-foreground tabular-nums backdrop-blur-xs">
+              <span className="absolute top-2.5 left-2.5 inline-flex items-center px-2.5 py-0.5 rounded-full border border-border/80 bg-card/95 text-[11px] font-medium text-foreground tabular-nums backdrop-blur-xs shadow-2xs">
                 {distanceBadge}
               </span>
             )}
@@ -52,7 +54,7 @@ export function ActivityManagementCard({
                   </p>
                 )}
 
-                <h2 className="text-base font-semibold text-foreground leading-snug line-clamp-1">
+                <h2 className="font-display text-lg font-semibold text-foreground leading-snug line-clamp-1">
                   {title}
                 </h2>
               </div>
@@ -72,7 +74,7 @@ export function ActivityManagementCard({
 
             {nextActionText && (
               <p className="text-xs text-muted-foreground pt-0.5">
-                <span className="font-medium text-foreground">Next step:</span>{' '}
+                <span className="font-semibold text-foreground">Next step:</span>{' '}
                 {nextActionText}
               </p>
             )}
@@ -111,96 +113,66 @@ export function ActivityManagementLayout({
   children,
 }) {
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
-        <div>
+    <div className="space-y-7">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border/80">
+        <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">{eyebrow}</p>
-          <h1 className="font-display text-3xl font-semibold text-foreground mt-1">
-            {title}
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
+            <GradientText variant="cool">{title}</GradientText>
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">{description}</p>
+          <p className="text-sm text-muted-foreground">{description}</p>
         </div>
 
         {primaryAction && (
-          <Button asChild size="sm" className="whitespace-nowrap self-start sm:self-auto">
+          <Button
+            asChild
+            size="sm"
+            variant="emerald"
+            className="whitespace-nowrap self-start sm:self-auto"
+          >
             <Link href={primaryAction.href}>
-              {primaryAction.icon && <primaryAction.icon className="w-4 h-4 mr-1.5" />}
+              {primaryAction.icon && <primaryAction.icon className="w-3.5 h-3.5 mr-1.5" />}
               {primaryAction.label}
             </Link>
           </Button>
         )}
       </header>
 
-      {/* Summary metric cards */}
       {metrics.length > 0 && (
         <section
           aria-label="Summary metrics"
-          className="grid grid-cols-2 lg:grid-cols-4 gap-3.5"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-4"
         >
-          {metrics.map((metric) => {
-            const Icon = metric.icon;
-            return (
-              <div
-                key={metric.label}
-                className="rounded-xl border border-border bg-card p-4 shadow-xs flex flex-col justify-between gap-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {metric.label}
-                  </span>
-                  {Icon && (
-                    <span className="w-7 h-7 rounded-lg bg-muted/80 border border-border/70 flex items-center justify-center shrink-0">
-                      <Icon className="w-3.5 h-3.5 text-primary" />
-                    </span>
-                  )}
-                </div>
-                <div>
-                  <p className="font-display text-2xl font-semibold text-foreground tabular-nums">
-                    {metric.value}
-                  </p>
-                  {metric.helper && (
-                    <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                      {metric.helper}
-                    </p>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+          {metrics.map((metric) => (
+            <StatCard
+              key={metric.label}
+              label={metric.label}
+              value={metric.value}
+              helper={metric.helper}
+              icon={metric.icon}
+            />
+          ))}
         </section>
       )}
 
-      {/* Search bar + status filter tabs */}
       {totalItemsCount > 0 && (
-        <section className="rounded-xl border border-border bg-card p-4 shadow-xs space-y-3">
+        <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={searchPlaceholder}
-                className="pl-9 pr-9 bg-input-background"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => onSearchChange('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
-                  aria-label="Clear search"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground tabular-nums shrink-0">
+            <SearchBar
+              value={searchQuery}
+              onChange={onSearchChange}
+              placeholder={searchPlaceholder}
+              glow={false}
+              className="flex-1"
+            />
+            <p className="text-xs text-muted-foreground tabular-nums shrink-0 px-1">
               Showing {Math.min(visibleCount || filteredCount, filteredCount)} of{' '}
               {filteredCount}
             </p>
           </div>
 
           <div
-            className="flex items-center gap-1.5 overflow-x-auto pb-1"
+            className="flex items-center gap-2 overflow-x-auto pb-1"
             role="tablist"
             aria-label={`${title} status filters`}
           >
@@ -214,19 +186,19 @@ export function ActivityManagementLayout({
                   role="tab"
                   aria-selected={active}
                   onClick={() => onTabChange(tab.key)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  className={`px-4 py-2 rounded-full text-xs font-medium border transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                      ? 'border-foreground bg-foreground text-background shadow-xs'
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/20 shadow-2xs'
                   }`}
                 >
                   <span>{tab.label}</span>
                   <span
                     className={`tabular-nums text-[11px] ${
-                      active ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                      active ? 'text-background/75' : 'text-muted-foreground'
                     }`}
                   >
-                    ({count})
+                    {count}
                   </span>
                 </button>
               );

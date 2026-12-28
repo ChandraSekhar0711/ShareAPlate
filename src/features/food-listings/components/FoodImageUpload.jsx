@@ -40,7 +40,7 @@ export function FoodImageUpload({ value, onChange }) {
   return (
     <div className="space-y-3">
       {value ? (
-        <div className="relative rounded-lg overflow-hidden border border-border h-48 bg-muted">
+        <div className="relative rounded-[18px] overflow-hidden border border-border h-52 bg-muted">
           <ImageWithFallback
             src={value}
             alt="Selected food listing preview"
@@ -50,17 +50,19 @@ export function FoodImageUpload({ value, onChange }) {
           <button
             type="button"
             onClick={() => onChange('')}
-            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-md bg-background/90 text-foreground flex items-center justify-center border border-border hover:bg-background"
+            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-card/95 text-foreground flex items-center justify-center border border-border hover:bg-card shadow-sm cursor-pointer"
             aria-label="Remove photo"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       ) : (
-        <div className="rounded-lg border border-dashed border-border bg-background p-6 text-center space-y-3">
-          <Upload className="w-6 h-6 mx-auto text-muted-foreground" />
+        <div className="rounded-[18px] border border-dashed border-border bg-secondary/40 p-8 text-center space-y-3">
+          <div className="mx-auto w-11 h-11 rounded-full bg-card border border-border flex items-center justify-center text-muted-foreground shadow-2xs">
+            <Upload className="w-5 h-5" />
+          </div>
           <div className="space-y-1">
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-sm font-semibold text-foreground">
               {uploading ? 'Uploading meal photo...' : 'Upload a photo of your food'}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -87,16 +89,16 @@ export function FoodImageUpload({ value, onChange }) {
       )}
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span>Or use sample photo:</span>
+        <span>Sample photos:</span>
         {PRESET_PHOTOS.map((preset) => (
           <button
             key={preset.url}
             type="button"
             onClick={() => onChange(preset.url)}
-            className={`px-2.5 py-1 rounded-md border transition-colors ${
+            className={`px-3 py-1 rounded-full border transition-colors cursor-pointer ${
               value === preset.url
-                ? 'border-primary bg-primary/10 text-foreground'
-                : 'border-border hover:text-foreground'
+                ? 'border-foreground bg-foreground text-background'
+                : 'border-border bg-card hover:border-foreground/25 hover:text-foreground'
             }`}
           >
             {preset.label}

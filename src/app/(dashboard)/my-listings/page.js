@@ -33,6 +33,8 @@ import {
   LISTING_STATUS,
 } from '@/features/food-listings/constants/foodCategories';
 import { isListingExpired } from '@/features/food-listings/utils/listingExpiry';
+import { StatusBadge } from '@/components/shared/StatusBadge';
+import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
 import { FoodDetails } from '@/features/food-listings/components/FoodDetails';
 import { ReservationStatus } from '@/features/reservations/components/ReservationStatus';
 import {
@@ -73,6 +75,7 @@ export default function MyListingsPage() {
   const [instructionInputs, setInstructionInputs] = useState({});
   const [codeInputs, setCodeInputs] = useState({});
   const [selectedDetailsListing, setSelectedDetailsListing] = useState(null);
+  const [pendingDeleteListing, setPendingDeleteListing] = useState(null);
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
@@ -330,11 +333,14 @@ export default function MyListingsPage() {
     }
   };
 
-  const handleDelete = async (item) => {
+  const handleConfirmDelete = async () => {
+    const item = pendingDeleteListing;
+    if (!item) return;
     setBusyId(item.id);
     try {
       await removeListing(item.id);
       toast.success('Listing removed.');
+      setPendingDeleteListing(null);
     } catch (err) {
       toast.error(err?.message || 'Unable to remove listing.');
     } finally {
@@ -391,8 +397,8 @@ export default function MyListingsPage() {
       {groupedSections.map((section) => (
         <section key={section.key} className="space-y-3">
           {section.label && (
-            <div className="flex items-center justify-between border-b border-border/70 pb-2 pt-1">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="flex items-center justify-between border-b border-border/70 pb-2 pt-2">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 {section.label} ({section.items.length})
               </h2>
               {section.key === 'expired' && (
@@ -457,10 +463,10 @@ export default function MyListingsPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 px-2.5 text-xs"
+                    className="h-8 px-3 text-xs bg-card"
                     onClick={() => setSelectedDetailsListing(item)}
                   >
-                    <Eye className="w-3.5 h-3.5 mr-1.5" />
+                    <Eye className="w-3.5 h-3.5 mr-1" />
                     Details
                   </Button>
                   {canDelete && (
@@ -468,15 +474,15 @@ export default function MyListingsPage() {
                       size="sm"
                       variant="ghost"
                       disabled={isBusy}
-                      className="text-destructive hover:text-destructive h-8 px-2.5"
-                      onClick={() => handleDelete(item)}
+                      className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 px-3 text-xs"
+                      onClick={() => setPendingDeleteListing(item)}
                     >
-                      <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                      <Trash2 className="w-3.5 h-3.5 mr-1" />
                       Delete
                     </Button>
                   )}
                   {isListingDelivered(effectiveStatus) && (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 pl-1">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#16A34A] pl-1">
                       <CheckCircle2 className="w-4 h-4" />
                       Delivered
                     </span>
@@ -499,7 +505,7 @@ export default function MyListingsPage() {
                   ]}
                   locationLine={
                     <span className="inline-flex flex-wrap items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <MapPin className="w-3.5 h-3.5 text-[#3B82F6] shrink-0" />
                       <span className="text-foreground font-medium">
                         {item.neighborhood || 'Neighborhood'}
                       </span>
@@ -514,7 +520,7 @@ export default function MyListingsPage() {
                   counterpartyLine={
                     claimantName ? (
                       <span className="inline-flex items-center gap-1.5">
-                        <UserCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <UserCheck className="w-3.5 h-3.5 text-[#8B5CF6] shrink-0" />
                         <span>
                           Claimant: <strong className="text-foreground">{claimantName}</strong>
                         </span>
@@ -539,16 +545,17 @@ export default function MyListingsPage() {
                         showProgress={!listingExpired}
                       />
                     ) : (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                        Available for Pickup Requests
-                      </span>
+                      <StatusBadge
+                        status={LISTING_STATUS.AVAILABLE}
+                        label="Available for Pickup Requests"
+                      />
                     )
                   }
                   topRightNode={topRightNode}
                   nextActionText={nextActionText}
                 >
                   {listingExpired && (
-                    <div className="rounded-lg border border-border bg-muted/40 p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <div className="rounded-2xl border border-border bg-secondary/60 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span className="inline-flex items-center gap-1.5">
                         <Hourglass className="w-3.5 h-3.5 shrink-0" />
                         <span>
@@ -562,13 +569,12 @@ export default function MyListingsPage() {
                     </div>
                   )}
 
-                  {/* Pending Approval Details & Accept / Reject Controls */}
                   {!listingExpired && effectiveStatus === LISTING_STATUS.RESERVED && (
-                    <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-4 space-y-3">
+                    <div className="rounded-2xl border border-amber-200/80 bg-amber-50/60 dark:border-amber-800/50 dark:bg-amber-950/30 p-4 space-y-3">
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                         <div className="space-y-1">
                           <p className="text-xs font-semibold text-foreground inline-flex items-center gap-1.5">
-                            <UserCheck className="w-4 h-4 text-primary shrink-0" />
+                            <UserCheck className="w-4 h-4 text-[#F59E0B] shrink-0" />
                             <span>
                               Requested by {claimantName || 'Neighbor'}
                               {matchedRes?.claimantVerified ? ' (Verified)' : ''}
@@ -596,7 +602,7 @@ export default function MyListingsPage() {
                         </div>
                         {pickupCode && (
                           <span className="text-xs font-mono text-muted-foreground shrink-0">
-                            Verification code:{' '}
+                            Code:{' '}
                             <strong className="text-foreground">{pickupCode}</strong>
                           </span>
                         )}
@@ -613,7 +619,7 @@ export default function MyListingsPage() {
                               }))
                             }
                             placeholder="Optional pickup instructions (e.g., Ring bell #2, porch cooler)"
-                            className="bg-background text-xs h-9 flex-1"
+                            className="bg-card text-xs h-9 flex-1"
                           />
                           <div className="flex items-center gap-2 shrink-0">
                             <Button
@@ -621,16 +627,18 @@ export default function MyListingsPage() {
                               variant="outline"
                               disabled={isBusy}
                               onClick={() => handleRejectRequest(item, matchedRes)}
+                              className="bg-card"
                             >
-                              <XCircle className="w-3.5 h-3.5 mr-1.5" />
+                              <XCircle className="w-3.5 h-3.5 mr-1" />
                               Reject
                             </Button>
                             <Button
                               size="sm"
+                              variant="emerald"
                               disabled={isBusy}
                               onClick={() => handleAcceptRequest(item, matchedRes)}
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+                              <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
                               {isBusy ? 'Accepting...' : 'Accept Request'}
                             </Button>
                           </div>
@@ -654,9 +662,8 @@ export default function MyListingsPage() {
                     </div>
                   )}
 
-                  {/* Accepted / Ready for Pickup — Donor Verifies Claimant's Handover Code */}
                   {!listingExpired && isListingReadyForPickup(effectiveStatus) && (
-                    <div className="rounded-lg border border-sky-500/25 bg-sky-500/5 p-4 space-y-3">
+                    <div className="rounded-2xl border border-blue-200/80 bg-blue-50/60 dark:border-blue-800/50 dark:bg-blue-950/30 p-4 space-y-3">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="space-y-0.5">
                           <p className="text-xs font-semibold text-foreground">
@@ -678,7 +685,7 @@ export default function MyListingsPage() {
                       {!reservationExpired ? (
                         <div className="flex flex-col sm:flex-row gap-2.5">
                           <div className="relative flex-1 max-w-xs">
-                            <KeyRound className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                            <KeyRound className="w-3.5 h-3.5 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
                             <Input
                               value={codeInputs[item.id] || ''}
                               onChange={(e) =>
@@ -687,8 +694,8 @@ export default function MyListingsPage() {
                                   [item.id]: e.target.value.toUpperCase(),
                                 }))
                               }
-                              placeholder="Enter claimant code (e.g., SAP-1234)"
-                              className="bg-background pl-8 text-xs h-9 font-mono uppercase"
+                              placeholder="Enter code (e.g., SAP-1234)"
+                              className="bg-card pl-9 text-xs h-9 font-mono uppercase"
                             />
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -697,7 +704,7 @@ export default function MyListingsPage() {
                               disabled={isBusy}
                               onClick={() => handleVerifyPickupCode(item, matchedRes)}
                             >
-                              <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
+                              <ShieldCheck className="w-3.5 h-3.5 mr-1" />
                               {isBusy ? 'Verifying...' : 'Verify Pickup Code'}
                             </Button>
                             <Button
@@ -705,6 +712,7 @@ export default function MyListingsPage() {
                               variant="outline"
                               disabled={isBusy}
                               onClick={() => handleCancelAccepted(item, matchedRes)}
+                              className="bg-card"
                             >
                               Cancel Pickup
                             </Button>
@@ -729,11 +737,10 @@ export default function MyListingsPage() {
                     </div>
                   )}
 
-                  {/* Handover Verified — Waiting on Claimant Receipt Confirmation */}
                   {!listingExpired && effectiveStatus === LISTING_STATUS.PICKED_UP && (
-                    <div className="rounded-lg border border-indigo-500/25 bg-indigo-500/5 p-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="rounded-2xl border border-violet-200/80 bg-violet-50/60 dark:border-violet-800/50 dark:bg-violet-950/30 p-3.5 flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs text-foreground inline-flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                        <ShieldCheck className="w-4 h-4 text-[#8B5CF6] shrink-0" />
                         <span>
                           Pickup verified for <strong>{claimantName || 'claimant'}</strong>. This listing will switch to <strong>Delivered</strong> once they confirm receipt.
                         </span>
@@ -750,6 +757,23 @@ export default function MyListingsPage() {
       <FoodDetails
         listing={activeDetailsListing}
         onClose={() => setSelectedDetailsListing(null)}
+      />
+
+      <ConfirmationDialog
+        open={Boolean(pendingDeleteListing)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteListing(null);
+        }}
+        title="Delete this food listing?"
+        description={
+          pendingDeleteListing
+            ? `Are you sure you want to remove "${pendingDeleteListing.title}"? This action cannot be undone.`
+            : 'This action cannot be undone.'
+        }
+        confirmLabel="Delete Listing"
+        destructive
+        loading={Boolean(pendingDeleteListing && busyId === pendingDeleteListing.id)}
+        onConfirm={handleConfirmDelete}
       />
     </ActivityManagementLayout>
   );

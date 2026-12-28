@@ -126,6 +126,8 @@ export function buildImpactMetrics(listings = []) {
       : [];
 
   const roundedWeight = Math.round(totalWeight);
+  const foodRescuedKg =
+    totalWeight > 0 ? Math.round(totalWeight * 0.45359237 * 10) / 10 : 0;
   const co2AvoidedKg = Math.round(totalWeight * 1.24);
   const handoffRate =
     claimedOrCompletedCount > 0
@@ -136,6 +138,7 @@ export function buildImpactMetrics(listings = []) {
     totals: {
       mealsShared: totalServings,
       foodRescuedLbs: roundedWeight,
+      foodRescuedKg,
       co2AvoidedKg,
       activeNeighbors: uniqueContributors.size || uniqueDonors.size,
       activeDonors: uniqueDonors.size,

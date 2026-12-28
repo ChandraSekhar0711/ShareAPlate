@@ -58,8 +58,8 @@ export function ReservationStatus({
               : 'Pending Donor Approval',
           icon: Clock,
           badgeClass:
-            'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/45 dark:text-amber-200/90 dark:border-amber-700/40',
-          barClass: 'bg-primary',
+            'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/50',
+          barClass: 'bg-[#F59E0B]',
           showCode: true,
         };
       case RESERVATION_STATUS.ACCEPTED:
@@ -72,8 +72,8 @@ export function ReservationStatus({
               : 'Accepted — Ready for Pickup',
           icon: PackageCheck,
           badgeClass:
-            'bg-sky-50 text-sky-800 border-sky-200/80 dark:bg-sky-950/45 dark:text-sky-200/90 dark:border-sky-700/40',
-          barClass: 'bg-sky-600 dark:bg-sky-400',
+            'bg-blue-50 text-blue-800 border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/50',
+          barClass: 'bg-[#3B82F6]',
           showCode: true,
         };
       case RESERVATION_STATUS.PICKED_UP:
@@ -84,8 +84,8 @@ export function ReservationStatus({
               : 'Picked Up — Confirm Received',
           icon: ShieldCheck,
           badgeClass:
-            'bg-indigo-50 text-indigo-800 border-indigo-200/80 dark:bg-indigo-950/45 dark:text-indigo-200/90 dark:border-indigo-700/40',
-          barClass: 'bg-indigo-600 dark:bg-indigo-400',
+            'bg-violet-50 text-violet-800 border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-200 dark:border-violet-800/50',
+          barClass: 'bg-[#8B5CF6]',
           showCode: false,
         };
       case LISTING_STATUS.DELIVERED:
@@ -93,8 +93,8 @@ export function ReservationStatus({
           label: 'Delivered',
           icon: CheckCircle2,
           badgeClass:
-            'bg-emerald-50 text-emerald-800 border-emerald-200/80 dark:bg-emerald-950/45 dark:text-emerald-200/90 dark:border-emerald-700/40',
-          barClass: 'bg-emerald-600 dark:bg-emerald-400',
+            'bg-emerald-50 text-emerald-800 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/50',
+          barClass: 'bg-[#16A34A]',
           showCode: false,
         };
       case RESERVATION_STATUS.COMPLETED:
@@ -102,8 +102,8 @@ export function ReservationStatus({
           label: perspective === 'donor' ? 'Delivered' : 'Completed',
           icon: CheckCircle2,
           badgeClass:
-            'bg-emerald-50 text-emerald-800 border-emerald-200/80 dark:bg-emerald-950/45 dark:text-emerald-200/90 dark:border-emerald-700/40',
-          barClass: 'bg-emerald-600 dark:bg-emerald-400',
+            'bg-emerald-50 text-emerald-800 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/50',
+          barClass: 'bg-[#16A34A]',
           showCode: false,
         };
       case RESERVATION_STATUS.REJECTED:
@@ -111,7 +111,7 @@ export function ReservationStatus({
           label: 'Rejected',
           icon: Ban,
           badgeClass:
-            'bg-rose-50 text-rose-800 border-rose-200/80 dark:bg-rose-950/40 dark:text-rose-200/90 dark:border-rose-800/40',
+            'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/45 dark:text-rose-200 dark:border-rose-800/50',
           barClass: 'bg-muted',
           showCode: false,
         };
@@ -120,7 +120,7 @@ export function ReservationStatus({
           label: 'Cancelled',
           icon: XCircle,
           badgeClass:
-            'bg-rose-50 text-rose-800 border-rose-200/80 dark:bg-rose-950/40 dark:text-rose-200/90 dark:border-rose-800/40',
+            'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/45 dark:text-rose-200 dark:border-rose-800/50',
           barClass: 'bg-muted',
           showCode: false,
         };
@@ -128,8 +128,7 @@ export function ReservationStatus({
         return {
           label: 'Expired',
           icon: Hourglass,
-          badgeClass:
-            'bg-muted text-muted-foreground border-border',
+          badgeClass: 'bg-muted text-muted-foreground border-border',
           barClass: 'bg-muted',
           showCode: false,
         };
@@ -153,7 +152,7 @@ export function ReservationStatus({
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
         <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border ${config.badgeClass}`}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border ${config.badgeClass}`}
         >
           <Icon className="w-3.5 h-3.5 shrink-0" />
           <span>{config.label}</span>
@@ -163,14 +162,14 @@ export function ReservationStatus({
           (status === RESERVATION_STATUS.PICKED_UP ||
             status === RESERVATION_STATUS.COMPLETED ||
             status === LISTING_STATUS.DELIVERED) && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#15803D] dark:text-emerald-300">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               Pickup Verified
             </span>
           )}
 
         {pickupCode && config.showCode && (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-border bg-muted/70 font-mono text-[11px] text-foreground tabular-nums">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-border bg-secondary font-mono text-[11px] text-foreground tabular-nums">
             <span className="text-muted-foreground font-sans">Code</span>
             <span className="font-semibold tracking-wide">{pickupCode}</span>
           </span>

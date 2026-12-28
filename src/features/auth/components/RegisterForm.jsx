@@ -86,16 +86,18 @@ export function RegisterForm() {
     : ROUTES.LOGIN;
 
   return (
-    <div className="w-full max-w-xl mx-auto rounded-xl border border-border bg-card p-6 sm:p-8 space-y-6">
-      <div className="space-y-2 text-center">
+    <div className="w-full max-w-xl mx-auto rounded-[24px] border border-border bg-card p-7 sm:p-9 shadow-soft-lg space-y-6">
+      <div className="space-y-2.5 text-center">
         <Link
           href={ROUTES.HOME}
-          className="inline-flex items-center gap-2 text-lg font-display font-semibold text-foreground"
+          className="inline-flex items-center gap-2.5 text-lg font-display font-semibold text-foreground"
         >
-          <BrandMark className="w-7 h-7" />
+          <BrandMark className="w-8 h-8" />
           <span>ShareAPlate</span>
         </Link>
-        <h1 className="font-display text-2xl font-semibold text-foreground">Join ShareAPlate</h1>
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+          Join ShareAPlate
+        </h1>
         <p className="text-sm text-muted-foreground">
           Create your free neighborhood account to donate, claim, or volunteer.
         </p>

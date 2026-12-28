@@ -166,6 +166,26 @@ export async function POST(request) {
       };
     });
   } catch (error) {
+    const code = error?.code;
+    const msg = String(error?.message || '');
+    if (
+      code === 16 ||
+      code === '16' ||
+      code === 7 ||
+      code === '7' ||
+      code === 'UNAUTHENTICATED' ||
+      code === 'unauthenticated' ||
+      code === 'PERMISSION_DENIED' ||
+      code === 'permission-denied' ||
+      msg.includes('16 UNAUTHENTICATED') ||
+      msg.includes('7 PERMISSION_DENIED') ||
+      msg.includes('invalid authentication credentials')
+    ) {
+      return NextResponse.json(
+        { expired: false, configured: false },
+        { status: 200 }
+      );
+    }
     console.error(
       '[Reservation Expire] Firestore transaction failed:',
       error?.code || error?.message || 'Unknown error'

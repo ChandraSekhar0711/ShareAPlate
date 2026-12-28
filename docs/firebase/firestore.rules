@@ -149,8 +149,49 @@ service cloud.firestore {
         && data.status in ['open', 'resolved', 'dismissed'];
     }
 
+    function isValidPublicListing(data) {
+      let forbiddenKeys = [
+        'pickupAddress',
+        'pickupInstructions',
+        'contactInfo',
+        'donorContact',
+        'email',
+        'phone',
+        'coordinates',
+        'geohash',
+        'claimedById',
+        'claimedByName',
+        'activeReservationId',
+        'activeReservationExpiresAt',
+        'pickupCode',
+        'donorId',
+      ];
+      return !data.keys().hasAny(forbiddenKeys)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.servings is number && data.servings > 0
+        && data.weightLbs is number && data.weightLbs >= 0
+        && data.neighborhood is string && data.neighborhood.size() <= 120
+        && data.dietaryTags is list && data.dietaryTags.size() <= 12
+        && data.imageUrl is string && data.imageUrl.size() <= 2048
+        && data.status in [
+          'available',
+          'reserved',
+          'ready_for_pickup',
+          'picked_up',
+          'delivered',
+          'onDelivery',
+          'completed',
+          'expired'
+        ]
+        && (!('approxGeohash' in data) || (data.approxGeohash is string && data.approxGeohash.size() == 5 && data.approxGeohash.matches('^[0-9b-hjkmnp-z]{5}$')))
+        && data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 120;
+    }
+
     match /users/{uid} {
-      allow read: if isSignedIn();
+      // Strictly isolate personal user profile data (email, bio, etc.) to the owner or admin
+      allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid) && isValidUser(request.resource.data, uid)
         && request.resource.data.role != 'admin' && request.resource.data.verified == false;
       allow update: if (
@@ -169,7 +210,8 @@ service cloud.firestore {
     }
 
     match /food_listings/{listingId} {
-      allow read: if true;
+      // Protect private donor contact info, pickup address, and exact coordinates from unauthenticated guests
+      allow read: if isSignedIn();
       allow create: if isSignedIn()
         && request.resource.data.donorId == request.auth.uid
         && request.resource.data.status == 'available'
@@ -181,6 +223,58 @@ service cloud.firestore {
       );
       allow delete: if isSignedIn()
         && (resource.data.donorId == request.auth.uid || isAdmin());
+    }
+
+    match /public_listings/{listingId} {
+      // Explicitly public sanitized projection for guest preview and aggregate community impact
+      allow read: if true;
+      allow create, update: if isSignedIn()
+        && isValidPublicListing(request.resource.data)
+        && exists(/databases/$(database)/documents/food_listings/$(listingId))
+        && (
+          get(/databases/$(database)/documents/food_listings/$(listingId)).data.donorId == request.auth.uid
+          || isAdmin()
+        );
+      allow delete: if isSignedIn()
+        && exists(/databases/$(database)/documents/food_listings/$(listingId))
+        && (
+          get(/databases/$(database)/documents/food_listings/$(listingId)).data.donorId == request.auth.uid
+          || isAdmin()
+        );
+    }
+
+    function isValidPublicStats(data) {
+      let allowedKeys = [
+        'mealsShared',
+        'totalListings',
+        'completedListings',
+        'activeNeighbors',
+        'foodRescuedLbs',
+        'foodRescuedKg',
+        'co2AvoidedKg',
+        'availableListings',
+        'activeNeighborhoods',
+        'updatedAt',
+      ];
+      return data.keys().hasOnly(allowedKeys)
+        && data.mealsShared is number && data.mealsShared >= 0
+        && data.totalListings is number && data.totalListings >= 0
+        && data.completedListings is number && data.completedListings >= 0
+        && data.activeNeighbors is number && data.activeNeighbors >= 0
+        && data.foodRescuedLbs is number && data.foodRescuedLbs >= 0
+        && data.foodRescuedKg is number && data.foodRescuedKg >= 0
+        && data.co2AvoidedKg is number && data.co2AvoidedKg >= 0
+        && data.availableListings is number && data.availableListings >= 0
+        && data.activeNeighborhoods is number && data.activeNeighborhoods >= 0;
+    }
+
+    match /public_stats/{docId} {
+      // Aggregate-only numeric community metrics (zero PII, zero addresses, zero user IDs)
+      allow read: if docId == 'community';
+      allow create, update: if isSignedIn()
+        && docId == 'community'
+        && isValidPublicStats(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /reservations/{reservationId} {

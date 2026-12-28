@@ -1,35 +1,29 @@
-import { Plus_Jakarta_Sans, Fraunces, IBM_Plex_Mono } from 'next/font/google';
+import { Inter, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { AuthPromptProvider } from '@/features/auth/context/AuthPromptContext';
 import { PushNotificationBridge } from '@/features/notifications/components/PushNotificationBridge';
 import { Toaster } from 'sonner';
 
-const plusJakarta = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-plus-jakarta',
-  display: 'swap',
-});
-
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-fraunces',
+  variable: '--font-inter',
   display: 'swap',
 });
 
 const ibmPlexMono = IBM_Plex_Mono({
   subsets: ['latin'],
-  weight: ['400', '500'],
+  weight: ['400', '500', '600'],
   variable: '--font-ibm-plex-mono',
   display: 'swap',
 });
 
 export const metadata = {
-  title: 'ShareAPlate — Community Food Sharing & Waste Reduction',
+  title: 'ShareAPlate — Good food deserves another chance',
   description:
-    'Connect neighbors, local kitchens, and volunteers to share surplus meals, reduce food waste, and nourish communities.',
+    'Share surplus food, reduce food waste, and help people in your community.',
   icons: {
     icon: '/icons/plate-mark.svg',
   },
@@ -40,14 +34,16 @@ export default function RootLayout({ children }) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${plusJakarta.variable} ${fraunces.variable} ${ibmPlexMono.variable}`}
+      className={`${inter.variable} ${ibmPlexMono.variable}`}
     >
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">
         <ThemeProvider>
           <AuthProvider>
-            <PushNotificationBridge />
-            {children}
-            <Toaster position="bottom-right" richColors />
+            <AuthPromptProvider>
+              <PushNotificationBridge />
+              {children}
+              <Toaster position="bottom-right" richColors />
+            </AuthPromptProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

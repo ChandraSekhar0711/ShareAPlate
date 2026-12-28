@@ -28,9 +28,10 @@ export const ROUTES = {
 
 export const PUBLIC_NAV_ITEMS = [
   { label: 'Browse Food', href: ROUTES.FOOD },
-  { label: 'Donate', href: ROUTES.DONATE },
-  { label: 'Impact', href: ROUTES.IMPACT },
-  { label: 'About', href: ROUTES.ABOUT },
+  { label: 'Donate Food', href: ROUTES.DONATE },
+  { label: 'How It Works', href: '/#how-it-works' },
+  { label: 'Community Impact', href: '/#impact' },
+  { label: 'About Us', href: ROUTES.ABOUT },
 ];
 
 export const DASHBOARD_NAV_ITEMS = [

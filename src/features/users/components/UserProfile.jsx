@@ -96,14 +96,18 @@ export function UserProfile() {
   };
 
   return (
-    <div className="space-y-8 max-w-4xl">
-      <div className="rounded-xl border border-border bg-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+    <div className="space-y-6 max-w-4xl">
+      <div className="rounded-[24px] border border-border bg-card p-6 sm:p-8 shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-primary/15 text-primary flex items-center justify-center text-xl font-semibold shrink-0">
-            {getInitials(profile.displayName)}
+          <div className="w-16 h-16 rounded-full bg-gradient-brand p-[2px] shrink-0 shadow-soft">
+            <div className="w-full h-full rounded-full bg-card flex items-center justify-center text-lg font-display font-bold text-foreground">
+              {getInitials(profile.displayName)}
+            </div>
           </div>
           <div className="space-y-1">
-            <h2 className="text-xl font-semibold text-foreground">{profile.displayName}</h2>
+            <h2 className="font-display text-xl font-bold text-foreground">
+              {profile.displayName}
+            </h2>
             <p className="text-sm text-muted-foreground">
               {profile.email} · {getRoleLabel(profile.role)}
             </p>
@@ -111,31 +115,36 @@ export function UserProfile() {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-6 sm:text-right border-t sm:border-t-0 pt-4 sm:pt-0 border-border">
+        <div className="grid grid-cols-3 gap-6 sm:text-right border-t sm:border-t-0 pt-5 sm:pt-0 border-border/80">
           <div>
-            <p className="font-mono text-xl font-medium tabular-nums text-foreground">
+            <p className="font-display text-2xl font-semibold tabular-nums text-foreground">
               {metrics.mealsShared || 0}
             </p>
-            <p className="text-xs text-muted-foreground">Meals Shared</p>
+            <p className="text-xs text-muted-foreground">Shared</p>
           </div>
           <div>
-            <p className="font-mono text-xl font-medium tabular-nums text-foreground">
+            <p className="font-display text-2xl font-semibold tabular-nums text-foreground">
               {metrics.mealsClaimed || 0}
             </p>
             <p className="text-xs text-muted-foreground">Claimed</p>
           </div>
           <div>
-            <p className="font-mono text-xl font-medium tabular-nums text-foreground">
+            <p className="font-display text-2xl font-semibold tabular-nums text-[#16A34A]">
               {metrics.poundsRescued || 0} lb
             </p>
-            <p className="text-xs text-muted-foreground">Food Saved</p>
+            <p className="text-xs text-muted-foreground">Rescued</p>
           </div>
         </div>
       </div>
 
-      <form onSubmit={handleSave} className="rounded-xl border border-border bg-card p-6 space-y-5">
+      <form
+        onSubmit={handleSave}
+        className="rounded-[24px] border border-border bg-card p-6 sm:p-8 shadow-soft space-y-6"
+      >
         <div>
-          <h3 className="text-base font-semibold text-foreground">Profile Settings</h3>
+          <h3 className="font-display text-lg font-semibold text-foreground">
+            Profile Settings
+          </h3>
           <p className="text-sm text-muted-foreground mt-0.5">
             Update how neighbors recognize you during meal pickups and donations.
           </p>
@@ -143,34 +152,42 @@ export function UserProfile() {
 
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="profile-name">Display Name</Label>
+            <Label htmlFor="profile-name" className="text-xs font-semibold">
+              Display Name
+            </Label>
             <Input
               id="profile-name"
               value={formState.displayName}
-              onChange={(e) => setFormState((prev) => ({ ...prev, displayName: e.target.value }))}
-              className="bg-input-background"
+              onChange={(e) =>
+                setFormState((prev) => ({ ...prev, displayName: e.target.value }))
+              }
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="profile-neighborhood">Primary Neighborhood</Label>
+            <Label htmlFor="profile-neighborhood" className="text-xs font-semibold">
+              Primary Neighborhood
+            </Label>
             <Input
               id="profile-neighborhood"
               value={formState.neighborhood}
-              onChange={(e) => setFormState((prev) => ({ ...prev, neighborhood: e.target.value }))}
-              className="bg-input-background"
+              onChange={(e) =>
+                setFormState((prev) => ({ ...prev, neighborhood: e.target.value }))
+              }
             />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="profile-role">Community Role</Label>
+          <Label htmlFor="profile-role" className="text-xs font-semibold">
+            Community Role
+          </Label>
           <select
             id="profile-role"
             value={formState.role}
             onChange={(e) => setFormState((prev) => ({ ...prev, role: e.target.value }))}
-            className="w-full h-10 rounded-md border border-input bg-input-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-full h-11 rounded-xl border border-border bg-input-background px-3.5 text-sm text-foreground outline-none transition-colors hover:border-foreground/20 focus:border-brand-purple/70 focus:ring-2 focus:ring-brand-purple/20"
           >
             {ROLE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -181,18 +198,20 @@ export function UserProfile() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="profile-bio">Short Community Bio</Label>
+          <Label htmlFor="profile-bio" className="text-xs font-semibold">
+            Short Community Bio
+          </Label>
           <Textarea
             id="profile-bio"
             rows={3}
             value={formState.bio}
             onChange={(e) => setFormState((prev) => ({ ...prev, bio: e.target.value }))}
-            className="bg-input-background"
+            className="rounded-xl border-border bg-input-background focus-visible:border-brand-purple/70 focus-visible:ring-brand-purple/20"
           />
         </div>
 
-        <div className="flex justify-end">
-          <Button type="submit" disabled={saving}>
+        <div className="flex justify-end pt-2 border-t border-border/80">
+          <Button type="submit" size="lg" disabled={saving}>
             {saving ? 'Saving Changes...' : 'Save Profile'}
           </Button>
         </div>

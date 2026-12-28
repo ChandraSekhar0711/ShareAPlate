@@ -499,7 +499,7 @@ export default function MyClaimsPage() {
           >
             {/* Unlocked Pickup Instructions + Directions when Accepted / Ready for Pickup */}
             {claim.isReadyForPickup && (
-              <div className="rounded-lg border border-sky-500/25 bg-sky-500/5 p-4 space-y-3">
+              <div className="rounded-2xl border border-blue-200/80 bg-blue-50/60 dark:border-blue-800/50 dark:bg-blue-950/30 p-4 space-y-3">
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-foreground">
                     Pickup Details Unlocked
@@ -531,6 +531,7 @@ export default function MyClaimsPage() {
                       variant="outline"
                       disabled={isBusy}
                       onClick={() => handleCancelClaim(claim)}
+                      className="bg-card"
                     >
                       <XCircle className="w-3.5 h-3.5 mr-1.5" />
                       {isBusy ? 'Cancelling...' : 'Cancel Request'}
@@ -542,7 +543,7 @@ export default function MyClaimsPage() {
 
             {/* Pending Request Action */}
             {isReservationPending(claim.effectiveStatus) && !claim.expired && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/25 bg-amber-500/5 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/60 dark:border-amber-800/50 dark:bg-amber-950/30 px-4 py-3">
                 <p className="text-xs text-muted-foreground">
                   Keep your pickup code <strong className="font-mono text-foreground">{claim.pickupCode}</strong> ready once accepted.
                 </p>
@@ -551,6 +552,7 @@ export default function MyClaimsPage() {
                   variant="outline"
                   disabled={isBusy}
                   onClick={() => handleCancelClaim(claim)}
+                  className="bg-card"
                 >
                   <XCircle className="w-3.5 h-3.5 mr-1.5" />
                   {isBusy ? 'Cancelling...' : 'Cancel Request'}
@@ -560,13 +562,13 @@ export default function MyClaimsPage() {
 
             {/* Picked Up — Confirm Received Action */}
             {canConfirmReceived && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-500/25 bg-indigo-500/5 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200/80 bg-violet-50/60 dark:border-violet-800/50 dark:bg-violet-950/30 px-4 py-3">
                 <p className="text-xs text-foreground">
                   Donor verified your code. Confirm receipt to complete this claim.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   {directionsUrl && (
-                    <Button asChild size="sm" variant="outline">
+                    <Button asChild size="sm" variant="outline" className="bg-card">
                       <a href={directionsUrl} target="_blank" rel="noopener noreferrer">
                         <Navigation className="w-3.5 h-3.5 mr-1.5" />
                         Get Directions
@@ -575,6 +577,7 @@ export default function MyClaimsPage() {
                   )}
                   <Button
                     size="sm"
+                    variant="emerald"
                     disabled={isBusy}
                     onClick={() => handleConfirmReceived(claim)}
                   >
@@ -587,7 +590,7 @@ export default function MyClaimsPage() {
 
             {/* Overdue but not yet finalized in Firestore */}
             {claim.expired && !isReservationTerminal(claim.status) && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-secondary/60 px-4 py-3">
                 <p className="text-xs text-muted-foreground inline-flex items-center gap-1.5">
                   <Hourglass className="w-3.5 h-3.5" />
                   Pickup window passed without handover.
@@ -597,6 +600,7 @@ export default function MyClaimsPage() {
                   variant="outline"
                   disabled={isBusy}
                   onClick={() => handleClearExpired(claim)}
+                  className="bg-card"
                 >
                   {isBusy ? 'Clearing...' : 'Clear Expired'}
                 </Button>

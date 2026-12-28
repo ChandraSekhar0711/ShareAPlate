@@ -40,8 +40,10 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background flex items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 sm:p-8 space-y-6">
+    <main className="relative min-h-screen bg-background flex items-center justify-center p-6 overflow-hidden">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 subtle-grid-bg" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 ambient-hero-glow" />
+      <div className="relative w-full max-w-md rounded-[24px] border border-border bg-card p-7 sm:p-9 shadow-soft-lg space-y-6">
         <Link
           href={ROUTES.LOGIN}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
@@ -52,10 +54,10 @@ export default function ForgotPasswordPage() {
 
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-base font-display font-semibold text-foreground">
-            <BrandMark className="w-6 h-6" />
+            <BrandMark className="w-7 h-7" />
             <span>ShareAPlate</span>
           </div>
-          <h1 className="font-display text-2xl font-semibold text-foreground">
+          <h1 className="font-display text-2xl font-bold text-foreground tracking-tight">
             {submitted ? 'Check your inbox' : 'Reset your password'}
           </h1>
           <p className="text-sm text-muted-foreground">

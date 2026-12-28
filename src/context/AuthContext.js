@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { auth, db, COLLECTIONS } from '@/lib/firebase';
@@ -8,6 +8,10 @@ import {
   buildBaseProfile,
   ensureUserDocument,
 } from '@/features/users/services/userService';
+import {
+  syncPublicCommunityStats,
+  syncPublicListingMirrorsForUser,
+} from '@/features/food-listings/services/foodService';
 
 const AuthContext = createContext({
   user: null,
@@ -40,6 +44,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const syncedPublicForUidRef = useRef(new Set());
 
   const loadProfile = async (firebaseUser) => {
     if (!firebaseUser) {
@@ -118,6 +123,17 @@ export function AuthProvider({ children }) {
       unsubscribeAuth();
     };
   }, []);
+
+  // Automatically backfill aggregate public_stats/community & owner/admin public_listings mirrors once per signed-in session
+  useEffect(() => {
+    if (loading || !user?.uid) return;
+    const syncKey = `${user.uid}:${profile?.role === 'admin' ? 'admin' : 'member'}`;
+    if (syncedPublicForUidRef.current.has(syncKey)) return;
+    syncedPublicForUidRef.current.add(syncKey);
+
+    syncPublicCommunityStats().catch(() => {});
+    syncPublicListingMirrorsForUser(user, profile).catch(() => {});
+  }, [user, profile, loading]);
 
   const refreshProfile = async () => {
     if (auth.currentUser) {

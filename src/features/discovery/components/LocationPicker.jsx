@@ -70,16 +70,18 @@ export function LocationPicker({ value, onChange }) {
   const combinedError = searchError || gpsError;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3 rounded-[18px] border border-border bg-secondary/40 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Label>Neighborhood &amp; Pickup Coordinates *</Label>
+        <Label className="text-xs font-semibold text-foreground">
+          Neighborhood &amp; Pickup Coordinates *
+        </Label>
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={handleDetect}
           disabled={locating || searching}
-          className="h-8 text-xs"
+          className="bg-card"
         >
           <Crosshair className="w-3.5 h-3.5 mr-1.5" />
           {locating ? 'Locating...' : 'Use GPS'}
@@ -88,7 +90,7 @@ export function LocationPicker({ value, onChange }) {
 
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
           <Input
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
@@ -98,8 +100,8 @@ export function LocationPicker({ value, onChange }) {
                 handleSearch();
               }
             }}
-            placeholder="Or search pickup neighborhood, landmark, or city..."
-            className="pl-8 h-9 text-xs bg-input-background"
+            placeholder="Search pickup neighborhood, landmark, or city..."
+            className="pl-10 h-10 text-sm bg-card"
             aria-label="Search pickup neighborhood or city"
           />
         </div>
@@ -109,24 +111,24 @@ export function LocationPicker({ value, onChange }) {
           size="sm"
           onClick={handleSearch}
           disabled={searching || locating || !searchText.trim()}
-          className="h-9 shrink-0 text-xs"
+          className="h-10 px-4 shrink-0"
         >
           {searching ? 'Searching...' : 'Find Area'}
         </Button>
       </div>
 
       {matches.length > 0 && (
-        <div className="rounded-lg border border-border bg-background divide-y divide-border overflow-hidden">
+        <div className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden shadow-xs">
           {matches.map((item, idx) => (
             <button
               key={`${item.lat}-${item.lng}-${idx}`}
               type="button"
               onClick={() => handlePickMatch(item)}
-              className="w-full px-3 py-2 text-left text-xs hover:bg-muted/60 transition-colors flex items-start gap-2"
+              className="w-full px-3.5 py-2.5 text-left text-xs hover:bg-secondary transition-colors flex items-start gap-2.5 cursor-pointer"
             >
-              <MapPin className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+              <MapPin className="w-3.5 h-3.5 text-[#3B82F6] shrink-0 mt-0.5" />
               <span className="min-w-0">
-                <span className="font-medium text-foreground block truncate">
+                <span className="font-semibold text-foreground block truncate">
                   {item.name}
                 </span>
                 {item.fullName && (
@@ -141,15 +143,16 @@ export function LocationPicker({ value, onChange }) {
       )}
 
       {hasValidCoords ? (
-        <p className="text-xs font-mono tabular-nums text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5">
+        <p className="text-xs font-mono tabular-nums text-[#15803D] dark:text-emerald-400 inline-flex items-center gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
           <span>
-            Selected zone: {value.name} ({value.lat.toFixed(4)}, {value.lng.toFixed(4)}) · Geohash {geohash}
+            {value.name} ({value.lat.toFixed(4)}, {value.lng.toFixed(4)}) · Geohash{' '}
+            {geohash}
           </span>
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Required: Click &ldquo;Use GPS&rdquo; or search your neighborhood above to set pickup coordinates before publishing.
+          Required: Click &ldquo;Use GPS&rdquo; or search your neighborhood to set pickup coordinates.
         </p>
       )}
       {combinedError && <p className="text-xs text-destructive">{combinedError}</p>}
