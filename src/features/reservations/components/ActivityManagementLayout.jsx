@@ -23,7 +23,7 @@ export function ActivityManagementCard({
   children,
 }) {
   return (
-    <article className="rounded-[20px] border border-border bg-card shadow-soft overflow-hidden transition-all duration-200 hover:border-foreground/15 hover:shadow-soft-lg">
+    <article className="rounded-[24px] border border-border bg-card shadow-soft overflow-hidden transition-all duration-300 hover:border-foreground/15 hover:shadow-soft-lg">
       <div className="p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row gap-5">
           <div className="w-full sm:w-40 h-44 sm:h-30 rounded-[16px] overflow-hidden bg-muted shrink-0 relative">
@@ -113,14 +113,18 @@ export function ActivityManagementLayout({
   children,
 }) {
   return (
-    <div className="space-y-7">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border/80">
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">{eyebrow}</p>
+    <div className="space-y-8">
+      <header className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border/80">
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            {eyebrow}
+          </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
-            <GradientText variant="cool">{title}</GradientText>
+            <GradientText variant="brand">{title}</GradientText>
           </h1>
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
+            {description}
+          </p>
         </div>
 
         {primaryAction && (
@@ -128,7 +132,7 @@ export function ActivityManagementLayout({
             asChild
             size="sm"
             variant="emerald"
-            className="whitespace-nowrap self-start sm:self-auto"
+            className="whitespace-nowrap self-start sm:self-auto shadow-soft"
           >
             <Link href={primaryAction.href}>
               {primaryAction.icon && <primaryAction.icon className="w-3.5 h-3.5 mr-1.5" />}

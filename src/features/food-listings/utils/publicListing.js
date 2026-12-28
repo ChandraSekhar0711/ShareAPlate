@@ -29,7 +29,7 @@ export function normalizeApproxGeohash(value) {
  * returning only explicitly public listing preview fields safe for unauthenticated guests.
  * Only a coarse 5-character geohash cell (~4.9km x 4.9km) may be included for approximate distance.
  */
-export function toPublicListingPreview(listing, { maskDonor = false } = {}) {
+export function toPublicListingPreview(listing, { maskDonor = true } = {}) {
   if (!listing) return null;
 
   const approxGeohash = normalizeApproxGeohash(
@@ -89,6 +89,51 @@ export function isActivePublicPreviewListing(listing, nowMs = Date.now()) {
   if (listing.status !== LISTING_STATUS.AVAILABLE) return false;
   if (listing.activeReservationId || listing.claimedById) return false;
   return !isListingExpired(listing, nowMs);
+}
+
+export function buildMonthlyHistory(listings = [], now = new Date()) {
+  const buckets = [];
+  const lookup = {};
+  for (let offset = 5; offset >= 0; offset -= 1) {
+    const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    const month = date.toLocaleDateString('en-US', { month: 'short' });
+    const entry = { key, month, meals: 0, weightLbs: 0, weightKg: 0, co2Kg: 0 };
+    buckets.push(entry);
+    lookup[key] = entry;
+  }
+
+  const safeListings = Array.isArray(listings) ? listings : [];
+  safeListings.forEach((item) => {
+    const rawDate = item?.createdAt;
+    const createdDate = rawDate
+      ? typeof rawDate?.toDate === 'function'
+        ? rawDate.toDate()
+        : new Date(rawDate)
+      : null;
+    if (!createdDate || Number.isNaN(createdDate.getTime())) return;
+
+    const key = `${createdDate.getFullYear()}-${String(
+      createdDate.getMonth() + 1
+    ).padStart(2, '0')}`;
+    const bucket = lookup[key];
+    if (!bucket) return;
+
+    const servings = Number(item.servings) || 0;
+    const weight = Number(item.weightLbs) || 0;
+    bucket.meals += servings;
+    bucket.weightLbs = Math.round((bucket.weightLbs + weight) * 10) / 10;
+    bucket.weightKg = Math.round(bucket.weightLbs * 0.45359237 * 10) / 10;
+    bucket.co2Kg = Math.round(bucket.weightLbs * 1.24);
+  });
+
+  return buckets.map(({ month, meals, weightLbs, weightKg, co2Kg }) => ({
+    month,
+    meals,
+    weightLbs,
+    weightKg,
+    co2Kg,
+  }));
 }
 
 export function buildPublicImpactSummary(listings = []) {

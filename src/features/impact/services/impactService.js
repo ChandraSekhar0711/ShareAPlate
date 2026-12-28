@@ -1,5 +1,6 @@
 import { fetchFoodListings } from '@/features/food-listings/services/foodService';
 import { getCategoryLabel, LISTING_STATUS } from '@/features/food-listings/constants/foodCategories';
+import { isActivePublicPreviewListing } from '@/features/food-listings/utils/publicListing';
 
 function buildLastSixMonthBuckets(now = new Date()) {
   const buckets = [];
@@ -38,8 +39,8 @@ export function buildImpactMetrics(listings = []) {
       .filter(Boolean)
   );
 
-  const availableCount = safeListings.filter(
-    (item) => item.status === LISTING_STATUS.AVAILABLE
+  const availableCount = safeListings.filter((item) =>
+    isActivePublicPreviewListing(item)
   ).length;
   const completedCount = safeListings.filter(
     (item) =>
@@ -158,6 +159,7 @@ export function buildImpactMetrics(listings = []) {
       month,
       meals,
       weightLbs,
+      weightKg: Math.round(weightLbs * 0.45359237 * 10) / 10,
       co2Kg,
     })),
     categoryBreakdown,

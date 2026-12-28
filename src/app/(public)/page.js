@@ -4,6 +4,7 @@ import { Hero } from '@/sections/Hero';
 import { Impact } from '@/sections/Impact';
 import { FeaturedListings } from '@/sections/FeaturedListings';
 import { HowItWorks } from '@/sections/HowItWorks';
+import { FAQ } from '@/sections/FAQ';
 import { FinalCTA } from '@/sections/FinalCTA';
 
 export default function LandingPage() {
@@ -15,6 +16,7 @@ export default function LandingPage() {
         <Impact />
         <FeaturedListings />
         <HowItWorks />
+        <FAQ />
         <FinalCTA />
       </main>
       <Footer />

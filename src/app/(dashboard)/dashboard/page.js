@@ -201,14 +201,14 @@ export default function DashboardOverviewPage() {
       {/* Minimalist Personalized Greeting Header */}
       <header className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border/80">
         <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground tracking-wide">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Workspace / Overview
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
             Welcome back,{' '}
-            <GradientText variant="cool">{displayName}</GradientText>
+            <GradientText variant="brand">{displayName}</GradientText>
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
             Your community impact, latest food share, active claim, and nearby meals at a glance.
           </p>
         </div>
@@ -234,7 +234,7 @@ export default function DashboardOverviewPage() {
 
       {/* B. Latest Food Listing & C. Latest Claim */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-        <div className="rounded-[22px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4">
+        <div className="rounded-[24px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4 transition-all duration-300 hover:border-foreground/15 hover:shadow-soft-lg">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-9 h-9 rounded-full border border-blue-100 bg-blue-50 text-[#3B82F6] dark:bg-blue-950/60 dark:border-blue-900/60 flex items-center justify-center shrink-0">
@@ -325,7 +325,7 @@ export default function DashboardOverviewPage() {
           )}
         </div>
 
-        <div className="rounded-[22px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4">
+        <div className="rounded-[24px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4 transition-all duration-300 hover:border-foreground/15 hover:shadow-soft-lg">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-9 h-9 rounded-full border border-emerald-100 bg-emerald-50 text-[#16A34A] dark:bg-emerald-950/60 dark:border-emerald-900/60 flex items-center justify-center shrink-0">
@@ -519,7 +519,7 @@ export default function DashboardOverviewPage() {
 
       {/* E. Incoming Requests & F. Recent Activity */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-        <div className="rounded-[22px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4">
+        <div className="rounded-[24px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4 transition-all duration-300 hover:border-foreground/15 hover:shadow-soft-lg">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-9 h-9 rounded-full border border-amber-100 bg-amber-50 text-[#F59E0B] dark:bg-amber-950/60 dark:border-amber-900/60 flex items-center justify-center shrink-0">
@@ -597,7 +597,7 @@ export default function DashboardOverviewPage() {
           )}
         </div>
 
-        <div className="rounded-[22px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4">
+        <div className="rounded-[24px] border border-border bg-card p-6 shadow-soft flex flex-col justify-between gap-4 transition-all duration-300 hover:border-foreground/15 hover:shadow-soft-lg">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-9 h-9 rounded-full border border-pink-100 bg-pink-50 text-[#EC4899] dark:bg-pink-950/60 dark:border-pink-900/60 flex items-center justify-center shrink-0">

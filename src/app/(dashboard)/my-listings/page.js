@@ -10,9 +10,12 @@ import {
   KeyRound,
   MapPin,
   PackageCheck,
+  Pencil,
   PlusCircle,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
+  Star,
   Trash2,
   UserCheck,
   XCircle,
@@ -26,17 +29,25 @@ import { useDonorListings } from '@/features/food-listings/hooks/useFoodListings
 import { useReservations } from '@/features/reservations/hooks/useReservations';
 import { isReservationExpired } from '@/features/reservations/services/reservationService';
 import {
+  buildRatingDocId,
+  subscribeRatingsAuthoredByUser,
+} from '@/features/reservations/services/ratingService';
+import {
   getCategoryLabel,
   isListingDelivered,
   isListingReadyForPickup,
   isReservationTerminal,
   LISTING_STATUS,
+  RESERVATION_STATUS,
 } from '@/features/food-listings/constants/foodCategories';
 import { isListingExpired } from '@/features/food-listings/utils/listingExpiry';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
 import { FoodDetails } from '@/features/food-listings/components/FoodDetails';
+import { EditListingDialog } from '@/features/food-listings/components/EditListingDialog';
 import { ReservationStatus } from '@/features/reservations/components/ReservationStatus';
+import { PickupNotesPanel } from '@/features/reservations/components/PickupNotesPanel';
+import { PickupRatingModal } from '@/features/reservations/components/PickupRatingModal';
 import {
   ActivityManagementCard,
   ActivityManagementLayout,
@@ -58,7 +69,13 @@ const FILTER_TABS = [
 export default function MyListingsPage() {
   const { user, profile, loading: authLoading } = useAuth();
   const currentUserId = user?.uid || profile?.uid || null;
-  const { listings: myListings, loading, removeListing } = useDonorListings(currentUserId);
+  const {
+    listings: myListings,
+    loading,
+    removeListing,
+    updateListing,
+    repostListing,
+  } = useDonorListings(currentUserId);
   const {
     donorReservations,
     acceptReservation,
@@ -76,10 +93,27 @@ export default function MyListingsPage() {
   const [codeInputs, setCodeInputs] = useState({});
   const [selectedDetailsListing, setSelectedDetailsListing] = useState(null);
   const [pendingDeleteListing, setPendingDeleteListing] = useState(null);
+  const [editorState, setEditorState] = useState({ open: false, mode: 'edit', listing: null });
+  const [ratingTarget, setRatingTarget] = useState(null);
+  const [authoredRatingsMap, setAuthoredRatingsMap] = useState({});
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [activeTab, searchQuery]);
+
+  useEffect(() => {
+    if (!currentUserId) {
+      setAuthoredRatingsMap({});
+      return undefined;
+    }
+    return subscribeRatingsAuthoredByUser(currentUserId, (items) => {
+      const nextMap = {};
+      items.forEach((rating) => {
+        nextMap[rating.id] = rating;
+      });
+      setAuthoredRatingsMap(nextMap);
+    });
+  }, [currentUserId]);
 
   const findActiveReservationForListing = (listing) => {
     if (listing.activeReservationId) {
@@ -455,11 +489,32 @@ export default function MyListingsPage() {
                 return '';
               })();
 
+              const canEdit =
+                !listingExpired && effectiveStatus === LISTING_STATUS.AVAILABLE;
+              const canRepost = listingExpired;
               const canDelete =
                 effectiveStatus === LISTING_STATUS.AVAILABLE || listingExpired;
 
+              const ratingKey =
+                matchedRes?.id && currentUserId
+                  ? buildRatingDocId(matchedRes.id, currentUserId)
+                  : null;
+              const submittedRating = ratingKey ? authoredRatingsMap[ratingKey] : null;
+              const canRateReceiver =
+                Boolean(matchedRes?.id) &&
+                Boolean(matchedRes?.claimantId) &&
+                (matchedRes.status === RESERVATION_STATUS.COMPLETED ||
+                  isListingDelivered(effectiveStatus));
+              const showPickupNotes =
+                !listingExpired &&
+                Boolean(matchedRes?.id) &&
+                !isReservationTerminal(matchedRes.status) &&
+                (effectiveStatus === LISTING_STATUS.RESERVED ||
+                  isListingReadyForPickup(effectiveStatus) ||
+                  effectiveStatus === LISTING_STATUS.PICKED_UP);
+
               const topRightNode = (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
                   <Button
                     size="sm"
                     variant="outline"
@@ -469,6 +524,34 @@ export default function MyListingsPage() {
                     <Eye className="w-3.5 h-3.5 mr-1" />
                     Details
                   </Button>
+                  {canEdit && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isBusy}
+                      className="h-8 px-3 text-xs bg-card"
+                      onClick={() =>
+                        setEditorState({ open: true, mode: 'edit', listing: item })
+                      }
+                    >
+                      <Pencil className="w-3.5 h-3.5 mr-1" />
+                      Edit
+                    </Button>
+                  )}
+                  {canRepost && (
+                    <Button
+                      size="sm"
+                      variant="emerald"
+                      disabled={isBusy}
+                      className="h-8 px-3 text-xs"
+                      onClick={() =>
+                        setEditorState({ open: true, mode: 'repost', listing: item })
+                      }
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 mr-1" />
+                      Repost
+                    </Button>
+                  )}
                   {canDelete && (
                     <Button
                       size="sm"
@@ -747,6 +830,62 @@ export default function MyListingsPage() {
                       </p>
                     </div>
                   )}
+
+                  {showPickupNotes && (
+                    <PickupNotesPanel
+                      reservation={matchedRes}
+                      currentUser={user}
+                      role="donor"
+                    />
+                  )}
+
+                  {canRateReceiver && (
+                    <div className="rounded-2xl border border-border/80 bg-secondary/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                      {submittedRating ? (
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-foreground">
+                          <span className="inline-flex items-center gap-0.5 text-amber-500">
+                            {Array.from({ length: 5 }).map((_, idx) => (
+                              <Star
+                                key={idx}
+                                className={`w-3.5 h-3.5 ${
+                                  idx < submittedRating.score
+                                    ? 'fill-amber-400 text-amber-400'
+                                    : 'text-muted-foreground/30'
+                                }`}
+                              />
+                            ))}
+                          </span>
+                          <span className="font-medium">
+                            You rated {claimantName || 'receiver'} ({submittedRating.score}/5)
+                          </span>
+                          {submittedRating.note && (
+                            <span className="text-muted-foreground truncate max-w-xs">
+                              &ldquo;{submittedRating.note}&rdquo;
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          <p className="text-xs text-muted-foreground">
+                            How was the pickup with{' '}
+                            <strong className="text-foreground">
+                              {claimantName || 'the receiver'}
+                            </strong>
+                            ?
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="bg-card h-8 text-xs"
+                            onClick={() => setRatingTarget(matchedRes)}
+                          >
+                            <Star className="w-3.5 h-3.5 mr-1.5 text-amber-500" />
+                            Rate Receiver
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </ActivityManagementCard>
               );
             })}
@@ -757,6 +896,29 @@ export default function MyListingsPage() {
       <FoodDetails
         listing={activeDetailsListing}
         onClose={() => setSelectedDetailsListing(null)}
+      />
+
+      <EditListingDialog
+        open={editorState.open}
+        mode={editorState.mode}
+        listing={editorState.listing}
+        onOpenChange={(open) =>
+          setEditorState((prev) => ({ ...prev, open }))
+        }
+        onSave={editorState.mode === 'repost' ? repostListing : updateListing}
+      />
+
+      <PickupRatingModal
+        open={Boolean(ratingTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRatingTarget(null);
+        }}
+        reservation={ratingTarget}
+        raterUser={user}
+        raterRole="donor"
+        onSubmitted={(created) => {
+          setAuthoredRatingsMap((prev) => ({ ...prev, [created.id]: created }));
+        }}
       />
 
       <ConfirmationDialog

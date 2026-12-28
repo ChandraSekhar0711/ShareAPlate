@@ -2,8 +2,6 @@
 
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
   BarChart,
   Bar,
   XAxis,
@@ -11,70 +9,25 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
+import { MonthlyImpactChart } from './MonthlyImpactChart';
 
 export function ImpactCharts({ monthlyHistory = [], categoryBreakdown = [] }) {
-  const hasMonthlyData = monthlyHistory.some((item) => (item.meals || 0) > 0);
   const hasCategoryData = categoryBreakdown.length > 0;
 
   return (
     <div className="grid lg:grid-cols-12 gap-6">
-      <div className="lg:col-span-7 rounded-[22px] border border-border bg-card p-6 shadow-soft space-y-4">
-        <div>
-          <h3 className="font-display text-base font-semibold text-foreground">Monthly Meals Shared</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Servings shared across neighborhoods over the last 6 months
-          </p>
-        </div>
-        <div className="h-72 w-full">
-          {hasMonthlyData ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={monthlyHistory} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 12 }}
-                  className="fill-muted-foreground"
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 12 }}
-                  className="fill-muted-foreground"
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'var(--popover)',
-                    borderColor: 'var(--border)',
-                    borderRadius: '14px',
-                    fontSize: '12px',
-                    color: 'var(--popover-foreground)',
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="meals"
-                  name="Meals Shared"
-                  stroke="#8B5CF6"
-                  fill="#8B5CF6"
-                  fillOpacity={0.14}
-                  strokeWidth={2.2}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="h-full flex items-center justify-center rounded-2xl border border-dashed border-border text-sm text-muted-foreground text-center px-4">
-              No meal activity recorded in the last 6 months yet.
-            </div>
-          )}
-        </div>
-      </div>
+      <MonthlyImpactChart
+        monthlyHistory={monthlyHistory}
+        className="lg:col-span-7"
+        heightClass="h-72"
+      />
 
-      <div className="lg:col-span-5 rounded-[22px] border border-border bg-card p-6 shadow-soft space-y-4">
+      <div className="lg:col-span-5 rounded-[22px] border border-border bg-card p-6 sm:p-7 shadow-soft space-y-5">
         <div>
-          <h3 className="font-display text-base font-semibold text-foreground">Share by Category (%)</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <h3 className="font-display text-lg font-semibold text-foreground tracking-tight">
+            Share by Category (%)
+          </h3>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Distribution of surplus food types shared across neighborhoods
           </p>
         </div>

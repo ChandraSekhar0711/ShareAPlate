@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -20,42 +20,79 @@ import { ROUTES } from '@/lib/constants/routes';
 import { useAuthGate } from '@/features/auth/hooks/useAuthGate';
 import { AuthGatedLink } from '@/features/auth/components/AuthGatedLink';
 import { useImpactMetrics } from '@/features/impact/hooks/useImpactMetrics';
+import { MonthlyImpactChart } from '@/features/impact/components/MonthlyImpactChart';
 import { fetchGuestHomepageData } from '@/features/food-listings/services/foodService';
 
-function CountUpValue({ value, decimals = 0, suffix = '' }) {
-  const [display, setDisplay] = useState(value);
+function CountUpValue({
+  value,
+  decimals = 0,
+  suffix = '',
+  start = false,
+  durationMs = 1100,
+  delayMs = 0,
+}) {
+  const target = Number(value) || 0;
+  const [display, setDisplay] = useState(0);
+  const currentRef = useRef(0);
 
   useEffect(() => {
-    const target = Number(value) || 0;
-    if (
-      typeof window === 'undefined' ||
-      target === 0 ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    currentRef.current = display;
+  }, [display]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
       setDisplay(target);
       return undefined;
     }
 
-    const durationMs = 650;
-    const start = performance.now();
-    let frameId = 0;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setDisplay(target);
+      return undefined;
+    }
 
-    const tick = (now) => {
-      const progress = Math.min(1, (now - start) / durationMs);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const next = target * eased;
-      setDisplay(decimals > 0 ? Math.round(next * 10) / 10 : Math.round(next));
-      if (progress < 1) {
-        frameId = window.requestAnimationFrame(tick);
-      } else {
-        setDisplay(target);
-      }
+    if (!start) {
+      return undefined;
+    }
+
+    const fromValue = currentRef.current;
+    if (target === fromValue) {
+      setDisplay(target);
+      return undefined;
+    }
+
+    let frameId = 0;
+    let delayTimer = 0;
+
+    const runAnimation = () => {
+      const startedAt = performance.now();
+
+      const tick = (now) => {
+        const progress = Math.min(1, (now - startedAt) / durationMs);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const next = fromValue + (target - fromValue) * eased;
+        setDisplay(decimals > 0 ? Math.round(next * 10) / 10 : Math.round(next));
+
+        if (progress < 1) {
+          frameId = window.requestAnimationFrame(tick);
+        } else {
+          setDisplay(target);
+        }
+      };
+
+      frameId = window.requestAnimationFrame(tick);
     };
 
-    setDisplay(0);
-    frameId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frameId);
-  }, [value, decimals]);
+    if (delayMs > 0 && fromValue === 0) {
+      delayTimer = window.setTimeout(runAnimation, delayMs);
+    } else {
+      runAnimation();
+    }
+
+    return () => {
+      window.clearTimeout(delayTimer);
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [target, decimals, start, durationMs, delayMs]);
 
   const formatted =
     decimals > 0
@@ -74,12 +111,41 @@ function CountUpValue({ value, decimals = 0, suffix = '' }) {
 }
 
 export function Impact() {
+  const sectionRef = useRef(null);
+  const [inView, setInView] = useState(false);
   const { user, authLoading, openLoginPrompt } = useAuthGate();
   const { metrics, loading: authMetricsLoading } = useImpactMetrics();
   const [guestStats, setGuestStats] = useState(null);
+  const [guestMonthlyHistory, setGuestMonthlyHistory] = useState([]);
   const [guestAvailable, setGuestAvailable] = useState(false);
   const [guestReason, setGuestReason] = useState(null);
   const [guestLoading, setGuestLoading] = useState(true);
+
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node) return undefined;
+
+    if (
+      typeof window === 'undefined' ||
+      typeof window.IntersectionObserver === 'undefined'
+    ) {
+      setInView(true);
+      return undefined;
+    }
+
+    const observer = new window.IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2, rootMargin: '0px 0px -40px 0px' }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (authLoading || user) {
@@ -93,12 +159,16 @@ export function Impact() {
       .then((data) => {
         if (!active) return;
         setGuestStats(data?.stats || null);
+        setGuestMonthlyHistory(
+          Array.isArray(data?.monthlyHistory) ? data.monthlyHistory : []
+        );
         setGuestAvailable(Boolean(data?.available));
         setGuestReason(data?.reason || null);
       })
       .catch(() => {
         if (!active) return;
         setGuestStats(null);
+        setGuestMonthlyHistory([]);
         setGuestAvailable(false);
         setGuestReason('not-synced');
       })
@@ -112,6 +182,7 @@ export function Impact() {
   }, [user, authLoading]);
 
   const totals = user ? metrics?.totals || {} : guestStats || {};
+  const monthlyHistory = user ? metrics?.monthlyHistory || [] : guestMonthlyHistory;
   const loading = authLoading || (user ? authMetricsLoading : guestLoading);
   const dataReady = Boolean(user) || guestAvailable;
   const foodRescuedKg = Number(totals.foodRescuedKg) || 0;
@@ -192,6 +263,7 @@ export function Impact() {
 
   return (
     <section
+      ref={sectionRef}
       id="impact"
       className="scroll-mt-20 relative overflow-hidden border-b border-border/80 bg-background"
     >
@@ -224,16 +296,21 @@ export function Impact() {
               ))}
             </div>
             <div className="rounded-[20px] border border-border bg-card/80 p-5 h-20 animate-pulse" />
+            <div className="rounded-[22px] border border-border bg-card/80 p-6 h-80 animate-pulse" />
           </div>
         ) : (
           <div className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {primaryCards.map((stat) => {
+              {primaryCards.map((stat, idx) => {
                 const Icon = stat.icon;
+                const delayClass =
+                  ['delay-0', 'delay-75', 'delay-150', 'delay-200'][idx] || 'delay-0';
                 return (
                   <div
                     key={stat.label}
-                    className="rounded-[22px] border border-border bg-card p-6 sm:p-7 shadow-soft flex flex-col items-center text-center space-y-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft-lg"
+                    className={`rounded-[22px] border border-border bg-card p-6 sm:p-7 shadow-soft flex flex-col items-center text-center space-y-3 transition-all duration-500 ease-out hover:delay-0 hover:-translate-y-0.5 hover:shadow-soft-lg motion-reduce:transition-none motion-reduce:opacity-100 motion-reduce:translate-y-0 ${delayClass} ${
+                      inView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+                    }`}
                   >
                     <span
                       className={`w-10 h-10 rounded-xl border flex items-center justify-center ${stat.iconTone}`}
@@ -247,6 +324,9 @@ export function Impact() {
                             value={stat.value}
                             decimals={stat.decimals}
                             suffix={stat.suffix}
+                            start={inView}
+                            durationMs={1150}
+                            delayMs={idx * 80}
                           />
                         ) : (
                           '—'
@@ -266,7 +346,11 @@ export function Impact() {
               })}
             </div>
 
-            <div className="rounded-[20px] border border-border/80 bg-card/90 shadow-soft px-5 py-5 sm:px-8 sm:py-6">
+            <div
+              className={`rounded-[20px] border border-border/80 bg-card/90 shadow-soft px-5 py-5 sm:px-8 sm:py-6 transition-all duration-500 delay-200 ease-out motion-reduce:transition-none motion-reduce:opacity-100 motion-reduce:translate-y-0 ${
+                inView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+              }`}
+            >
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-5 gap-x-6 lg:divide-x divide-border/70">
                 {secondaryMetrics.map((item, idx) => {
                   const Icon = item.icon;
@@ -287,6 +371,9 @@ export function Impact() {
                             value={item.value}
                             decimals={item.decimals}
                             suffix={item.suffix}
+                            start={inView}
+                            durationMs={1000}
+                            delayMs={240 + idx * 60}
                           />
                         ) : (
                           '—'
@@ -296,6 +383,21 @@ export function Impact() {
                   );
                 })}
               </div>
+            </div>
+
+            <div
+              className={`transition-all duration-500 delay-300 ease-out motion-reduce:transition-none motion-reduce:opacity-100 motion-reduce:translate-y-0 ${
+                inView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+              }`}
+            >
+              <MonthlyImpactChart
+                monthlyHistory={monthlyHistory}
+                emptyMessage={
+                  dataReady
+                    ? 'Monthly meals shared will appear here as community donations are posted.'
+                    : 'Sign in once so ShareAPlate can publish anonymous monthly activity totals.'
+                }
+              />
             </div>
 
             {!dataReady && (

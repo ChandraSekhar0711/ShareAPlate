@@ -6,8 +6,10 @@ import {
   deleteFoodListing,
   fetchFoodListings,
   fetchListingsByDonor,
+  repostExpiredListing,
   subscribeFoodListings,
   subscribeListingsByDonor,
+  updateFoodListingDetails,
   updateFoodListingStatus,
 } from '../services/foodService';
 
@@ -154,11 +156,29 @@ export function useDonorListings(explicitDonorId = null) {
     setListings((prev) => prev.filter((item) => item.id !== listingId));
   };
 
+  const updateListing = async (listingId, payload) => {
+    const updated = await updateFoodListingDetails(listingId, payload, user);
+    setListings((prev) =>
+      prev.map((item) => (item.id === listingId ? { ...item, ...updated } : item))
+    );
+    return updated;
+  };
+
+  const repostListing = async (listingId, payload) => {
+    const updated = await repostExpiredListing(listingId, payload, user);
+    setListings((prev) =>
+      prev.map((item) => (item.id === listingId ? { ...item, ...updated } : item))
+    );
+    return updated;
+  };
+
   return {
     listings,
     loading,
     error,
     refresh,
     removeListing,
+    updateListing,
+    repostListing,
   };
 }

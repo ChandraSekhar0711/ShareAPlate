@@ -12,13 +12,13 @@ export default function ImpactPage() {
   return (
     <div className="space-y-8">
       <header className="pb-6 border-b border-border/80 space-y-1.5">
-        <p className="text-xs font-medium text-muted-foreground">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           Workspace / Impact
         </p>
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
-          Community <GradientText>impact</GradientText> &amp; sustainability
+          Community <GradientText variant="brand">impact</GradientText> &amp; sustainability
         </h1>
-        <p className="text-sm text-muted-foreground max-w-2xl">
+        <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
           Live aggregate metrics showing rescued meals, diverted landfill weight, and estimated greenhouse gas reduction across participating neighborhoods.
         </p>
       </header>

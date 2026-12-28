@@ -186,7 +186,7 @@ service cloud.firestore {
           'expired'
         ]
         && (!('approxGeohash' in data) || (data.approxGeohash is string && data.approxGeohash.size() == 5 && data.approxGeohash.matches('^[0-9b-hjkmnp-z]{5}$')))
-        && data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 120;
+        && data.donorName == 'Community Donor';
     }
 
     match /users/{uid} {
@@ -254,6 +254,7 @@ service cloud.firestore {
         'co2AvoidedKg',
         'availableListings',
         'activeNeighborhoods',
+        'monthlyHistory',
         'updatedAt',
       ];
       return data.keys().hasOnly(allowedKeys)
@@ -265,7 +266,8 @@ service cloud.firestore {
         && data.foodRescuedKg is number && data.foodRescuedKg >= 0
         && data.co2AvoidedKg is number && data.co2AvoidedKg >= 0
         && data.availableListings is number && data.availableListings >= 0
-        && data.activeNeighborhoods is number && data.activeNeighborhoods >= 0;
+        && data.activeNeighborhoods is number && data.activeNeighborhoods >= 0
+        && (!('monthlyHistory' in data) || (data.monthlyHistory is list && data.monthlyHistory.size() <= 12));
     }
 
     match /public_stats/{docId} {
@@ -274,6 +276,107 @@ service cloud.firestore {
       allow create, update: if isSignedIn()
         && docId == 'community'
         && isValidPublicStats(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    function isValidNewRating(data, ratingId) {
+      let hasRes = data.reservationId is string
+        && data.reservationId.size() >= 1
+        && exists(/databases/$(database)/documents/reservations/$(data.reservationId));
+      let res = hasRes
+        ? get(/databases/$(database)/documents/reservations/$(data.reservationId)).data
+        : null;
+      return data.keys().hasOnly([
+          'reservationId',
+          'listingId',
+          'listingTitle',
+          'raterId',
+          'raterName',
+          'raterRole',
+          'rateeId',
+          'rateeName',
+          'score',
+          'note',
+          'createdAt',
+        ])
+        && ratingId == data.reservationId + '_' + request.auth.uid
+        && hasRes
+        && res.status == 'completed'
+        && data.listingId is string && data.listingId == res.listingId
+        && data.listingTitle is string && data.listingTitle.size() >= 1 && data.listingTitle.size() <= 160
+        && data.raterId == request.auth.uid
+        && data.raterName is string && data.raterName.size() >= 1 && data.raterName.size() <= 120
+        && data.rateeName is string && data.rateeName.size() >= 1 && data.rateeName.size() <= 120
+        && data.rateeId is string && data.rateeId.size() >= 1 && data.rateeId != request.auth.uid
+        && data.raterRole in ['donor', 'claimant']
+        && data.score is int && data.score >= 1 && data.score <= 5
+        && (!('note' in data) || (data.note is string && data.note.size() <= 280))
+        && (
+          (res.donorId == request.auth.uid && res.claimantId == data.rateeId && data.raterRole == 'donor')
+          || (res.claimantId == request.auth.uid && res.donorId == data.rateeId && data.raterRole == 'claimant')
+        );
+    }
+
+    match /ratings/{ratingId} {
+      // Immutable post-pickup ratings readable only by rater, ratee, or admin
+      allow get: if isSignedIn() && (
+        resource == null
+        || resource.data.raterId == request.auth.uid
+        || resource.data.rateeId == request.auth.uid
+        || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.raterId == request.auth.uid
+        || resource.data.rateeId == request.auth.uid
+        || isAdmin()
+      );
+      allow create: if isSignedIn() && isValidNewRating(request.resource.data, ratingId);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    function isValidNewPickupNote(data) {
+      let hasRes = data.reservationId is string
+        && data.reservationId.size() >= 1
+        && exists(/databases/$(database)/documents/reservations/$(data.reservationId));
+      let res = hasRes
+        ? get(/databases/$(database)/documents/reservations/$(data.reservationId)).data
+        : null;
+      return data.keys().hasOnly([
+          'reservationId',
+          'listingId',
+          'donorId',
+          'claimantId',
+          'senderId',
+          'senderName',
+          'senderRole',
+          'text',
+          'createdAt',
+        ])
+        && hasRes
+        && !(res.status in ['completed', 'rejected', 'cancelled', 'expired'])
+        && data.listingId is string && data.listingId == res.listingId
+        && data.donorId == res.donorId
+        && data.claimantId == res.claimantId
+        && data.senderId == request.auth.uid
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.senderRole in ['donor', 'claimant']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 240
+        && (
+          (res.donorId == request.auth.uid && data.senderRole == 'donor')
+          || (res.claimantId == request.auth.uid && data.senderRole == 'claimant')
+        );
+    }
+
+    match /pickup_notes/{noteId} {
+      // Short coordination notes strictly scoped to donor & claimant of an active reservation
+      allow read: if isSignedIn() && (
+        resource.data.donorId == request.auth.uid
+        || resource.data.claimantId == request.auth.uid
+        || isAdmin()
+      );
+      allow create: if isSignedIn() && isValidNewPickupNote(request.resource.data);
+      allow update: if false;
       allow delete: if isAdmin();
     }
 

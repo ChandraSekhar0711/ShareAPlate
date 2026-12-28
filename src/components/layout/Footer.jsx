@@ -65,6 +65,11 @@ export function Footer() {
             </h3>
             <ul className="space-y-2.5 text-sm text-muted-foreground">
               <li>
+                <Link href="/#faq" className="hover:text-foreground transition-colors">
+                  FAQ
+                </Link>
+              </li>
+              <li>
                 <Link href="/about#contact" className="hover:text-foreground transition-colors">
                   Contact
                 </Link>

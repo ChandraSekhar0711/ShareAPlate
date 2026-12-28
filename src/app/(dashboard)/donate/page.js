@@ -15,13 +15,13 @@ export default function DonatePage() {
   return (
     <div className="space-y-8">
       <header className="pb-6 border-b border-border/80 space-y-1.5">
-        <p className="text-xs font-medium text-muted-foreground">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           Workspace / Donate
         </p>
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
-          Share <GradientText>surplus food</GradientText>
+          Share <GradientText variant="brand">surplus food</GradientText>
         </h1>
-        <p className="text-sm text-muted-foreground max-w-2xl">
+        <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
           Publish extra home-cooked portions, fresh produce, or cafe trays so nearby neighbors can claim them before they go to waste.
         </p>
       </header>

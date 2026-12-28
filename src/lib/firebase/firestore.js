@@ -12,4 +12,6 @@ export const COLLECTIONS = {
   NOTIFICATIONS: 'notifications',
   REPORTS: 'reports',
   IMPACT_SNAPSHOTS: 'impact_snapshots',
+  RATINGS: 'ratings',
+  PICKUP_NOTES: 'pickup_notes',
 };

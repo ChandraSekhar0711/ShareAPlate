@@ -183,14 +183,14 @@ export default function UnifiedBrowseFoodPage() {
   return (
     <div className="space-y-6">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border/80">
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Workspace / Browse Food
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
-            Nearby <GradientText>food discovery</GradientText>
+            Nearby <GradientText variant="brand">food discovery</GradientText>
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
             Available surplus meals within {effectiveRadiusKm} km of your location (up to{' '}
             {MAX_SEARCH_RADIUS_KM} km).
           </p>
@@ -217,7 +217,7 @@ export default function UnifiedBrowseFoodPage() {
       </header>
 
       {/* GPS location bar + pill radius selector */}
-      <section className="rounded-[20px] border border-border bg-card p-4 sm:p-5 shadow-soft space-y-3">
+      <section className="rounded-[24px] border border-border bg-card p-5 sm:p-6 shadow-soft space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-2.5 text-sm min-w-0">
             <span className="w-8 h-8 rounded-full bg-blue-50 border border-blue-100 dark:bg-blue-950/60 dark:border-blue-900/60 text-[#3B82F6] flex items-center justify-center shrink-0">

@@ -43,6 +43,7 @@ import {
   parseBestBeforeMs,
 } from '../utils/listingExpiry';
 import {
+  buildMonthlyHistory,
   buildPublicImpactSummary,
   isActivePublicPreviewListing,
   matchesManualLocationQuery,
@@ -94,7 +95,7 @@ function toSafePublicImageUrl(url) {
 async function syncPublicListingMirror(listingId, data) {
   if (!listingId || !data) return false;
   try {
-    const sanitized = toPublicListingPreview({ id: listingId, ...data });
+    const sanitized = toPublicListingPreview({ id: listingId, ...data }, { maskDonor: true });
     const bestBeforeIso = sanitized.bestBefore;
     const approxGeohash = normalizeApproxGeohash(
       sanitized.approxGeohash || data.geohash
@@ -103,9 +104,6 @@ async function syncPublicListingMirror(listingId, data) {
     const description =
       String(sanitized.description || 'Shared community meal').trim().slice(0, 2000) ||
       'Shared community meal';
-    const donorName =
-      String(sanitized.donorName || 'Community Donor').trim().slice(0, 120) ||
-      'Community Donor';
     const neighborhood = String(sanitized.neighborhood || '').trim().slice(0, 120);
     const category = String(sanitized.category || 'prepared-meals').trim().slice(0, 64) || 'prepared-meals';
     const servings = Number(sanitized.servings) > 0 ? Number(sanitized.servings) : 1;
@@ -127,8 +125,8 @@ async function syncPublicListingMirror(listingId, data) {
         data.bestBeforeTimestamp ||
         (bestBeforeIso ? Timestamp.fromDate(new Date(bestBeforeIso)) : null),
       status: sanitized.status,
-      donorName,
-      donorVerified: Boolean(sanitized.donorVerified),
+      donorName: 'Community Donor',
+      donorVerified: false,
       ...(approxGeohash ? { approxGeohash } : {}),
       createdAt: data.createdAt || serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -159,12 +157,24 @@ export function invalidateGuestHomepageCache() {
   guestPreviewCache = { timestamp: 0, promise: null };
 }
 
+function sanitizeMonthlyHistory(entries = []) {
+  if (!Array.isArray(entries)) return [];
+  return entries.slice(-12).map((entry) => ({
+    month: String(entry?.month || '').slice(0, 12),
+    meals: Number(entry?.meals) || 0,
+    weightLbs: Math.round((Number(entry?.weightLbs) || 0) * 10) / 10,
+    weightKg: Math.round((Number(entry?.weightKg) || 0) * 10) / 10,
+    co2Kg: Math.round(Number(entry?.co2Kg) || 0),
+  }));
+}
+
 export async function syncPublicCommunityStats() {
   try {
     const snap = await getDocs(query(collection(db, COLLECTIONS.FOOD_LISTINGS), limit(200)));
     const docs = snap.empty ? [] : snap.docs.map(normalizeListingDoc);
     const summary = buildPublicImpactSummary(docs);
-    await setDoc(doc(db, COLLECTIONS.PUBLIC_STATS, 'community'), {
+    const monthlyHistory = sanitizeMonthlyHistory(buildMonthlyHistory(docs));
+    const corePayload = {
       mealsShared: Number(summary.mealsShared) || 0,
       totalListings: Number(summary.totalListings) || 0,
       completedListings: Number(summary.completedListings) || 0,
@@ -175,9 +185,24 @@ export async function syncPublicCommunityStats() {
       availableListings: Number(summary.availableListings) || 0,
       activeNeighborhoods: Number(summary.activeNeighborhoods) || 0,
       updatedAt: serverTimestamp(),
-    });
+    };
+
+    try {
+      await setDoc(doc(db, COLLECTIONS.PUBLIC_STATS, 'community'), {
+        ...corePayload,
+        monthlyHistory,
+      });
+    } catch (writeErr) {
+      if (writeErr?.code === 'permission-denied') {
+        // Fallback for projects still running the earlier 10-field public_stats rule
+        await setDoc(doc(db, COLLECTIONS.PUBLIC_STATS, 'community'), corePayload);
+      } else {
+        throw writeErr;
+      }
+    }
+
     invalidateGuestHomepageCache();
-    return { synced: true, stats: summary };
+    return { synced: true, stats: summary, monthlyHistory };
   } catch (err) {
     // Non-blocking aggregate sync so older deployed rule sets never break primary writes
     return { synced: false, code: err?.code || 'unknown' };
@@ -234,10 +259,14 @@ export async function fetchGuestHomepageData() {
         if (data?.configured) {
           return {
             available: true,
+            reason: null,
             previewListing: data.previewListing
               ? toPublicListingPreview(data.previewListing)
               : null,
             stats: data.stats || buildPublicImpactSummary([]),
+            monthlyHistory: Array.isArray(data.monthlyHistory)
+              ? data.monthlyHistory
+              : [],
           };
         }
       }
@@ -246,6 +275,7 @@ export async function fetchGuestHomepageData() {
     }
 
     let publicStatsDoc = null;
+    let publicStatsHistory = [];
     let publicStatsPermDenied = false;
     let publicListingsPermDenied = false;
 
@@ -264,6 +294,9 @@ export async function fetchGuestHomepageData() {
           availableListings: Number(raw.availableListings) || 0,
           activeNeighborhoods: Number(raw.activeNeighborhoods) || 0,
         };
+        if (Array.isArray(raw.monthlyHistory) && raw.monthlyHistory.length > 0) {
+          publicStatsHistory = sanitizeMonthlyHistory(raw.monthlyHistory);
+        }
       }
     } catch (err) {
       if (err?.code === 'permission-denied') publicStatsPermDenied = true;
@@ -280,6 +313,10 @@ export async function fetchGuestHomepageData() {
           reason: null,
           previewListing: activeRaw ? toPublicListingPreview(activeRaw) : null,
           stats: publicStatsDoc || buildPublicImpactSummary(docs),
+          monthlyHistory:
+            publicStatsHistory.length > 0
+              ? publicStatsHistory
+              : buildMonthlyHistory(docs),
         };
       }
     } catch (err) {
@@ -292,6 +329,7 @@ export async function fetchGuestHomepageData() {
         reason: null,
         previewListing: null,
         stats: publicStatsDoc,
+        monthlyHistory: publicStatsHistory,
       };
     }
 
@@ -306,6 +344,7 @@ export async function fetchGuestHomepageData() {
           reason: null,
           previewListing: activeRaw ? toPublicListingPreview(activeRaw) : null,
           stats: buildPublicImpactSummary(rawDocs),
+          monthlyHistory: buildMonthlyHistory(rawDocs),
         };
       }
     } catch {
@@ -320,6 +359,7 @@ export async function fetchGuestHomepageData() {
           : 'not-synced',
       previewListing: null,
       stats: buildPublicImpactSummary([]),
+      monthlyHistory: [],
     };
   })();
 
@@ -854,6 +894,151 @@ export async function updateFoodListingStatus(
     // Non-blocking mirror sync
   }
   await syncPublicCommunityStats();
+}
+
+export async function updateFoodListingDetails(
+  listingId,
+  payload,
+  currentUser,
+  { repost = false } = {}
+) {
+  if (!listingId) {
+    throw new Error('Listing ID is required.');
+  }
+  if (!currentUser?.uid) {
+    throw new Error('You must be signed in to update a food listing.');
+  }
+
+  const listingRef = doc(db, COLLECTIONS.FOOD_LISTINGS, listingId);
+  const snap = await getDoc(listingRef);
+  if (!snap.exists()) {
+    throw new Error('Food listing not found.');
+  }
+
+  const existing = snap.data();
+  if (existing.donorId !== currentUser.uid) {
+    throw new Error('Only the donor who created this listing can edit it.');
+  }
+
+  const isEditableState =
+    existing.status === LISTING_STATUS.AVAILABLE ||
+    existing.status === LISTING_STATUS.EXPIRED;
+  if (!isEditableState) {
+    throw new Error(
+      'Listings with an active or completed reservation cannot be edited.'
+    );
+  }
+
+  const title = String(payload.title ?? existing.title ?? '').trim().slice(0, 160);
+  if (title.length < 3) {
+    throw new Error('Meal title must be at least 3 characters.');
+  }
+
+  const description = String(payload.description ?? existing.description ?? '')
+    .trim()
+    .slice(0, 2000);
+  if (description.length < 10) {
+    throw new Error('Description must be at least 10 characters.');
+  }
+
+  const category = String(payload.category ?? existing.category ?? 'prepared-meals')
+    .trim()
+    .slice(0, 64);
+  const servings = Math.max(
+    1,
+    Math.min(200, Math.round(Number(payload.servings ?? existing.servings ?? 1)))
+  );
+  const weightLbs = Math.max(
+    0,
+    Math.min(500, Math.round(Number(payload.weightLbs ?? existing.weightLbs ?? 0) * 10) / 10)
+  );
+  const dietaryTags = Array.isArray(payload.dietaryTags)
+    ? payload.dietaryTags.slice(0, 12).map((tag) => String(tag).trim()).filter(Boolean)
+    : Array.isArray(existing.dietaryTags)
+      ? existing.dietaryTags
+      : [];
+  const pickupInstructions = String(
+    payload.pickupInstructions ?? existing.pickupInstructions ?? ''
+  )
+    .trim()
+    .slice(0, 500);
+
+  const rawBestBefore = payload.bestBefore ?? existing.bestBefore;
+  const bestBeforeIso = normalizeBestBeforeIso(rawBestBefore);
+  if (!bestBeforeIso || new Date(bestBeforeIso).getTime() <= Date.now()) {
+    throw new Error('Best-before date and time must be in the future.');
+  }
+  const bestBeforeTimestamp = Timestamp.fromDate(new Date(bestBeforeIso));
+
+  let nextCoords = existing.coordinates;
+  let nextGeohash = existing.geohash;
+  let nextNeighborhood = String(payload.neighborhood ?? existing.neighborhood ?? '')
+    .trim()
+    .slice(0, 120);
+
+  if (payload.coordinates) {
+    const candidate = {
+      lat: Number(payload.coordinates.lat),
+      lng: Number(payload.coordinates.lng),
+    };
+    if (!isValidPickupCoordinates(candidate)) {
+      throw new Error('Please provide valid pickup coordinates.');
+    }
+    nextCoords = candidate;
+    nextGeohash = encodeGeohash(candidate.lat, candidate.lng, 7);
+  }
+
+  const updates = {
+    title,
+    description,
+    category,
+    servings,
+    weightLbs,
+    dietaryTags,
+    pickupInstructions,
+    bestBefore: bestBeforeIso,
+    bestBeforeTimestamp,
+    neighborhood: nextNeighborhood,
+    coordinates: nextCoords,
+    geohash: nextGeohash,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (repost) {
+    updates.status = LISTING_STATUS.AVAILABLE;
+    updates.activeReservationId = null;
+    updates.activeReservationExpiresAt = null;
+    updates.claimedById = null;
+    updates.claimedByName = null;
+    updates.pickupCode = null;
+    updates.pickupConfirmed = false;
+  }
+
+  await updateDoc(listingRef, updates);
+
+  const merged = {
+    ...existing,
+    ...updates,
+    status: repost ? LISTING_STATUS.AVAILABLE : existing.status,
+  };
+  await syncPublicListingMirror(listingId, merged);
+  await syncPublicCommunityStats();
+
+  return {
+    id: listingId,
+    ...merged,
+    createdAt: toIsoDate(existing.createdAt),
+  };
+}
+
+export async function repostExpiredListing(
+  listingId,
+  payload,
+  currentUser
+) {
+  return updateFoodListingDetails(listingId, payload, currentUser, {
+    repost: true,
+  });
 }
 
 export async function deleteFoodListing(listingId) {

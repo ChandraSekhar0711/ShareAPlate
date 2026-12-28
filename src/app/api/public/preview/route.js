@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb, isFirebaseAdminConfigured } from '@/lib/firebase/admin';
 import {
+  buildMonthlyHistory,
   buildPublicImpactSummary,
   isActivePublicPreviewListing,
   toPublicListingPreview,
@@ -71,6 +72,7 @@ export async function GET() {
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     const summary = buildPublicImpactSummary(docs);
+    const monthlyHistory = buildMonthlyHistory(docs);
     const activePreviewRaw = docs.find((item) => isActivePublicPreviewListing(item));
     const previewListing = activePreviewRaw
       ? toPublicListingPreview(activePreviewRaw)
@@ -81,6 +83,7 @@ export async function GET() {
         configured: true,
         previewListing,
         stats: summary,
+        monthlyHistory,
       },
       { status: 200 }
     );

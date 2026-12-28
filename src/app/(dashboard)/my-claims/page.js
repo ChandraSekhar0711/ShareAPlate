@@ -12,6 +12,7 @@ import {
   Navigation,
   PackageCheck,
   ShoppingBag,
+  Star,
   UserCheck,
   XCircle,
 } from 'lucide-react';
@@ -21,6 +22,10 @@ import { ROUTES } from '@/lib/constants/routes';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useReservations } from '@/features/reservations/hooks/useReservations';
 import { isReservationExpired } from '@/features/reservations/services/reservationService';
+import {
+  buildRatingDocId,
+  subscribeRatingsAuthoredByUser,
+} from '@/features/reservations/services/ratingService';
 import { fetchListingsByIds } from '@/features/food-listings/services/foodService';
 import {
   getCategoryLabel,
@@ -31,6 +36,8 @@ import {
   RESERVATION_STATUS,
 } from '@/features/food-listings/constants/foodCategories';
 import { ReservationStatus } from '@/features/reservations/components/ReservationStatus';
+import { PickupNotesPanel } from '@/features/reservations/components/PickupNotesPanel';
+import { PickupRatingModal } from '@/features/reservations/components/PickupRatingModal';
 import {
   ActivityManagementCard,
   ActivityManagementLayout,
@@ -69,7 +76,8 @@ function buildDirectionsUrl(coords, addressFallback) {
 }
 
 export default function MyClaimsPage() {
-  const { loading: authLoading } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const currentUserId = user?.uid || null;
   const {
     reservations,
     loading,
@@ -84,10 +92,26 @@ export default function MyClaimsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [busyId, setBusyId] = useState(null);
+  const [ratingTarget, setRatingTarget] = useState(null);
+  const [authoredRatingsMap, setAuthoredRatingsMap] = useState({});
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [activeTab, searchQuery]);
+
+  useEffect(() => {
+    if (!currentUserId) {
+      setAuthoredRatingsMap({});
+      return undefined;
+    }
+    return subscribeRatingsAuthoredByUser(currentUserId, (items) => {
+      const nextMap = {};
+      items.forEach((rating) => {
+        nextMap[rating.id] = rating;
+      });
+      setAuthoredRatingsMap(nextMap);
+    });
+  }, [currentUserId]);
 
   // Enrich reservations with listing metadata (image, coordinates, category) cleanly
   useEffect(() => {
@@ -607,6 +631,70 @@ export default function MyClaimsPage() {
               </div>
             )}
 
+            {/* Quick in-app coordination notes for active claims */}
+            {!claim.expired && !isReservationTerminal(claim.effectiveStatus) && (
+              <PickupNotesPanel
+                reservation={claim}
+                currentUser={user}
+                role="claimant"
+              />
+            )}
+
+            {/* Quick 5-star feedback after completed pickup */}
+            {claim.effectiveStatus === RESERVATION_STATUS.COMPLETED &&
+              (() => {
+                const ratingKey =
+                  currentUserId ? buildRatingDocId(claim.id, currentUserId) : null;
+                const submittedRating = ratingKey ? authoredRatingsMap[ratingKey] : null;
+                return (
+                  <div className="rounded-2xl border border-border/80 bg-secondary/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    {submittedRating ? (
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-foreground">
+                        <span className="inline-flex items-center gap-0.5 text-amber-500">
+                          {Array.from({ length: 5 }).map((_, idx) => (
+                            <Star
+                              key={idx}
+                              className={`w-3.5 h-3.5 ${
+                                idx < submittedRating.score
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-muted-foreground/30'
+                              }`}
+                            />
+                          ))}
+                        </span>
+                        <span className="font-medium">
+                          You rated {claim.donorName || 'donor'} ({submittedRating.score}/5)
+                        </span>
+                        {submittedRating.note && (
+                          <span className="text-muted-foreground truncate max-w-xs">
+                            &ldquo;{submittedRating.note}&rdquo;
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-xs text-muted-foreground">
+                          Share a quick rating for{' '}
+                          <strong className="text-foreground">
+                            {claim.donorName || 'the donor'}
+                          </strong>
+                          .
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="bg-card h-8 text-xs"
+                          onClick={() => setRatingTarget(claim)}
+                        >
+                          <Star className="w-3.5 h-3.5 mr-1.5 text-amber-500" />
+                          Rate Donor
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
+
             {/* Terminal Cancelled / Rejected / Expired quick re-browse link */}
             {isReservationTerminal(claim.effectiveStatus) &&
               claim.effectiveStatus !== RESERVATION_STATUS.COMPLETED && (
@@ -619,6 +707,19 @@ export default function MyClaimsPage() {
           </ActivityManagementCard>
         );
       })}
+
+      <PickupRatingModal
+        open={Boolean(ratingTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRatingTarget(null);
+        }}
+        reservation={ratingTarget}
+        raterUser={user}
+        raterRole="claimant"
+        onSubmitted={(created) => {
+          setAuthoredRatingsMap((prev) => ({ ...prev, [created.id]: created }));
+        }}
+      />
     </ActivityManagementLayout>
   );
 }
