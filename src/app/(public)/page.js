@@ -1,25 +1,41 @@
 import { Navbar } from '@/components/layout/Navbar';
-import { Footer } from '@/components/layout/Footer';
-import { Hero } from '@/sections/Hero';
-import { Impact } from '@/sections/Impact';
-import { FeaturedListings } from '@/sections/FeaturedListings';
-import { HowItWorks } from '@/sections/HowItWorks';
-import { FAQ } from '@/sections/FAQ';
-import { FinalCTA } from '@/sections/FinalCTA';
+import { HomeFooter } from '@/components/home/HomeFooter';
+import { HeroSection } from '@/components/home/HeroSection';
+import { MissionSection } from '@/components/home/MissionSection';
+import { HowItWorksSection } from '@/components/home/HowItWorksSection';
+import { FeaturedFoodSection } from '@/components/home/FeaturedFoodSection';
+import { ImpactSection } from '@/components/home/ImpactSection';
+import { ParticipantsSection } from '@/components/home/ParticipantsSection';
+import { CommunityStoriesSection } from '@/components/home/CommunityStoriesSection';
+import { TestimonialsSection } from '@/components/home/TestimonialsSection';
+import { VolunteerPartnerSection } from '@/components/home/VolunteerPartnerSection';
+import { JournalSection } from '@/components/home/JournalSection';
+import { CampaignsSection } from '@/components/home/CampaignsSection';
+import { EventsSection } from '@/components/home/EventsSection';
+import { FAQSection } from '@/components/home/FAQSection';
+import { FinalCTASection } from '@/components/home/FinalCTASection';
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-screen flex flex-col bg-[#FBF8F3] text-[#183228] dark:bg-[#101613] dark:text-[#F4F0E8]">
       <Navbar />
       <main className="flex-1">
-        <Hero />
-        <Impact />
-        <FeaturedListings />
-        <HowItWorks />
-        <FAQ />
-        <FinalCTA />
+        <HeroSection />
+        <MissionSection />
+        <HowItWorksSection />
+        <FeaturedFoodSection />
+        <ImpactSection />
+        <ParticipantsSection />
+        <CommunityStoriesSection />
+        <TestimonialsSection />
+        <VolunteerPartnerSection />
+        <JournalSection />
+        <CampaignsSection />
+        <EventsSection />
+        <FAQSection />
+        <FinalCTASection />
       </main>
-      <Footer />
+      <HomeFooter />
     </div>
   );
 }

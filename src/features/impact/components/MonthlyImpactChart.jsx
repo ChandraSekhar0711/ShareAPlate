@@ -56,6 +56,27 @@ const METRIC_CONFIG = {
   },
 };
 
+const EDITORIAL_METRIC_OVERRIDES = {
+  meals: {
+    stroke: '#163026',
+    gradientStart: '#163026',
+    gradientMid: '#2D5A44',
+    gradientEnd: '#8B6217',
+  },
+  weightKg: {
+    stroke: '#3D5944',
+    gradientStart: '#2A4431',
+    gradientMid: '#557A5B',
+    gradientEnd: '#95AE91',
+  },
+  co2Kg: {
+    stroke: '#8B6217',
+    gradientStart: '#6F4D10',
+    gradientMid: '#B2842C',
+    gradientEnd: '#D8B36A',
+  },
+};
+
 function formatMetricValue(value, config) {
   const num = Number(value) || 0;
   if (config.decimals > 0 && !Number.isInteger(num)) {
@@ -67,7 +88,7 @@ function formatMetricValue(value, config) {
   return Math.round(num).toLocaleString();
 }
 
-function CustomTooltip({ active, payload, label, config, series }) {
+function CustomTooltip({ active, payload, label, config, series, isEditorial }) {
   if (!active || !payload || !payload.length) return null;
 
   const value = Number(payload[0]?.value) || 0;
@@ -81,24 +102,40 @@ function CustomTooltip({ active, payload, label, config, series }) {
   const unitLabel = value === 1 ? config.singularUnit : config.unit;
 
   return (
-    <div className="rounded-2xl border border-border bg-popover px-3.5 py-2.5 text-popover-foreground shadow-soft-lg space-y-1 min-w-[140px]">
-      <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+    <div
+      className={`border px-3.5 py-2.5 shadow-soft-lg space-y-1 min-w-[140px] ${
+        isEditorial
+          ? 'rounded-sm border-[#D8CEBC] bg-[#FBF8F3] text-[#163026] dark:border-[#2C3B35] dark:bg-[#141C19] dark:text-[#F2F0EA]'
+          : 'rounded-2xl border-border bg-popover text-popover-foreground'
+      }`}
+    >
+      <p
+        className={`text-[11px] font-semibold tracking-wider ${
+          isEditorial
+            ? 'text-[#8B6217] dark:text-[#D6A94F]'
+            : 'text-muted-foreground uppercase'
+        }`}
+      >
         {label}
       </p>
       <div className="flex items-baseline gap-1.5 tabular-nums">
-        <span className="font-display text-lg font-bold text-foreground">
-          {formatMetricValue(value, config)}
+        <span className="font-editorial text-xl font-semibold">{formatMetricValue(value, config)}</span>
+        <span
+          className={`text-xs ${
+            isEditorial ? 'text-[#556059] dark:text-[#98A69D]' : 'text-muted-foreground'
+          }`}
+        >
+          {unitLabel}
         </span>
-        <span className="text-xs text-muted-foreground">{unitLabel}</span>
       </div>
       {deltaPercent !== null && (
         <p
           className={`text-[11px] font-medium tabular-nums ${
             deltaPercent > 0
-              ? 'text-[#16A34A]'
-              : deltaPercent < 0
-                ? 'text-muted-foreground'
-                : 'text-muted-foreground'
+              ? isEditorial
+                ? 'text-[#2D5A44] dark:text-[#9FC0A3]'
+                : 'text-[#16A34A]'
+              : 'text-muted-foreground'
           }`}
         >
           {deltaPercent > 0 ? `+${deltaPercent}%` : `${deltaPercent}%`} vs{' '}
@@ -115,11 +152,16 @@ export function MonthlyImpactChart({
   heightClass = 'h-64 sm:h-72',
   emptyMessage = 'No meal activity recorded in the last 6 months yet.',
   showSummary = true,
+  theme = 'default',
 }) {
   const [activeMetric, setActiveMetric] = useState('meals');
   const [chartType, setChartType] = useState('area');
+  const isEditorial = theme === 'editorial';
 
-  const config = METRIC_CONFIG[activeMetric] || METRIC_CONFIG.meals;
+  const baseConfig = METRIC_CONFIG[activeMetric] || METRIC_CONFIG.meals;
+  const config = isEditorial
+    ? { ...baseConfig, ...(EDITORIAL_METRIC_OVERRIDES[activeMetric] || {}) }
+    : baseConfig;
 
   const normalizedSeries = useMemo(() => {
     const safe = Array.isArray(monthlyHistory) ? monthlyHistory : [];
@@ -150,20 +192,36 @@ export function MonthlyImpactChart({
     null
   );
 
-  const strokeGradId = `impact-stroke-${config.key}`;
-  const fillGradId = `impact-fill-${config.key}`;
-  const barGradId = `impact-bar-${config.key}`;
+  const strokeGradId = `impact-stroke-${theme}-${config.key}`;
+  const fillGradId = `impact-fill-${theme}-${config.key}`;
+  const barGradId = `impact-bar-${theme}-${config.key}`;
 
   return (
     <div
-      className={`rounded-[22px] border border-border bg-card p-6 sm:p-7 shadow-soft space-y-5 ${className}`}
+      className={`border p-6 sm:p-8 space-y-6 ${
+        isEditorial
+          ? 'rounded-md border-[#D8CEBC] bg-[#FBF8F3] text-[#163026] dark:border-[#293832] dark:bg-[#141C19] dark:text-[#F2F0EA]'
+          : 'rounded-[24px] border-border bg-card shadow-soft'
+      } ${className}`}
     >
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div className="space-y-1">
-          <h3 className="font-display text-lg font-semibold text-foreground tracking-tight">
+          <h3
+            className={`text-lg sm:text-xl font-semibold tracking-tight ${
+              isEditorial
+                ? 'font-editorial text-[#163026] dark:text-[#F2F0EA]'
+                : 'font-display font-bold text-foreground'
+            }`}
+          >
             {config.title}
           </h3>
-          <p className="text-xs sm:text-sm text-muted-foreground">
+          <p
+            className={`text-xs sm:text-sm ${
+              isEditorial
+                ? 'text-[#556059] dark:text-[#9AA89E]'
+                : 'text-muted-foreground'
+            }`}
+          >
             {config.subtitle}
           </p>
         </div>
@@ -172,7 +230,11 @@ export function MonthlyImpactChart({
           <div
             role="tablist"
             aria-label="Select impact metric"
-            className="inline-flex items-center rounded-xl border border-border bg-secondary/60 p-1 gap-0.5"
+            className={`inline-flex items-center border p-0.5 gap-0.5 ${
+              isEditorial
+                ? 'rounded-sm border-[#D8CEBC] bg-[#F3EEE4] dark:border-[#2A3933] dark:bg-[#0F1412]'
+                : 'rounded-xl border-border bg-secondary/60'
+            }`}
           >
             {Object.values(METRIC_CONFIG).map((item) => {
               const selected = item.key === activeMetric;
@@ -183,10 +245,16 @@ export function MonthlyImpactChart({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActiveMetric(item.key)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+                  className={`px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    isEditorial ? 'rounded-xs' : 'rounded-lg'
+                  } ${
                     selected
-                      ? 'bg-card text-foreground shadow-2xs border border-border/80'
-                      : 'text-muted-foreground hover:text-foreground border border-transparent'
+                      ? isEditorial
+                        ? 'bg-[#163026] text-[#FBF8F3] dark:bg-[#D6A94F] dark:text-[#0F1B16]'
+                        : 'bg-card text-foreground shadow-2xs border border-border/80'
+                      : isEditorial
+                        ? 'text-[#4F5B54] hover:text-[#163026] dark:text-[#9AA89E] dark:hover:text-[#F2F0EA]'
+                        : 'text-muted-foreground hover:text-foreground border border-transparent'
                   }`}
                 >
                   {item.label}
@@ -198,17 +266,27 @@ export function MonthlyImpactChart({
           <div
             role="group"
             aria-label="Select chart style"
-            className="inline-flex items-center rounded-xl border border-border bg-secondary/60 p-1 gap-0.5"
+            className={`inline-flex items-center border p-0.5 gap-0.5 ${
+              isEditorial
+                ? 'rounded-sm border-[#D8CEBC] bg-[#F3EEE4] dark:border-[#2A3933] dark:bg-[#0F1412]'
+                : 'rounded-xl border-border bg-secondary/60'
+            }`}
           >
             <button
               type="button"
               onClick={() => setChartType('area')}
               aria-label="Area chart view"
               aria-pressed={chartType === 'area'}
-              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`p-1.5 transition-all cursor-pointer ${
+                isEditorial ? 'rounded-xs' : 'rounded-lg'
+              } ${
                 chartType === 'area'
-                  ? 'bg-card text-foreground shadow-2xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground border border-transparent'
+                  ? isEditorial
+                    ? 'bg-[#163026] text-[#FBF8F3] dark:bg-[#D6A94F] dark:text-[#0F1B16]'
+                    : 'bg-card text-foreground shadow-2xs border border-border/80'
+                  : isEditorial
+                    ? 'text-[#4F5B54] hover:text-[#163026] dark:text-[#9AA89E] dark:hover:text-[#F2F0EA]'
+                    : 'text-muted-foreground hover:text-foreground border border-transparent'
               }`}
             >
               <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -218,10 +296,16 @@ export function MonthlyImpactChart({
               onClick={() => setChartType('bar')}
               aria-label="Bar chart view"
               aria-pressed={chartType === 'bar'}
-              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`p-1.5 transition-all cursor-pointer ${
+                isEditorial ? 'rounded-xs' : 'rounded-lg'
+              } ${
                 chartType === 'bar'
-                  ? 'bg-card text-foreground shadow-2xs border border-border/80'
-                  : 'text-muted-foreground hover:text-foreground border border-transparent'
+                  ? isEditorial
+                    ? 'bg-[#163026] text-[#FBF8F3] dark:bg-[#D6A94F] dark:text-[#0F1B16]'
+                    : 'bg-card text-foreground shadow-2xs border border-border/80'
+                  : isEditorial
+                    ? 'text-[#4F5B54] hover:text-[#163026] dark:text-[#9AA89E] dark:hover:text-[#F2F0EA]'
+                    : 'text-muted-foreground hover:text-foreground border border-transparent'
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -245,19 +329,29 @@ export function MonthlyImpactChart({
                     <stop offset="100%" stopColor={config.gradientEnd} />
                   </linearGradient>
                   <linearGradient id={fillGradId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={config.gradientMid} stopOpacity={0.26} />
+                    <stop
+                      offset="0%"
+                      stopColor={config.gradientMid}
+                      stopOpacity={isEditorial ? 0.24 : 0.26}
+                    />
                     <stop offset="100%" stopColor={config.gradientMid} stopOpacity={0.01} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
                   strokeDasharray="3 3"
                   vertical={false}
-                  className="stroke-border/80"
+                  className={
+                    isEditorial ? 'stroke-[#EAE0CE] dark:stroke-border/80' : 'stroke-border/80'
+                  }
                 />
                 <XAxis
                   dataKey="month"
                   tick={{ fontSize: 12 }}
-                  className="fill-muted-foreground"
+                  className={
+                    isEditorial
+                      ? 'fill-[#525568] dark:fill-slate-400'
+                      : 'fill-muted-foreground'
+                  }
                   axisLine={false}
                   tickLine={false}
                   dy={6}
@@ -265,14 +359,22 @@ export function MonthlyImpactChart({
                 <YAxis
                   allowDecimals={config.decimals > 0}
                   tick={{ fontSize: 12 }}
-                  className="fill-muted-foreground"
+                  className={
+                    isEditorial
+                      ? 'fill-[#525568] dark:fill-slate-400'
+                      : 'fill-muted-foreground'
+                  }
                   axisLine={false}
                   tickLine={false}
                 />
                 <Tooltip
                   cursor={{ stroke: 'var(--border)', strokeDasharray: '4 4' }}
                   content={
-                    <CustomTooltip config={config} series={normalizedSeries} />
+                    <CustomTooltip
+                      config={config}
+                      series={normalizedSeries}
+                      isEditorial={isEditorial}
+                    />
                   }
                 />
                 <Area
@@ -286,12 +388,12 @@ export function MonthlyImpactChart({
                     r: 3.5,
                     strokeWidth: 2,
                     stroke: config.stroke,
-                    fill: 'var(--card)',
+                    fill: isEditorial ? '#FFFDF9' : 'var(--card)',
                   }}
                   activeDot={{
                     r: 6,
                     strokeWidth: 2.5,
-                    stroke: 'var(--card)',
+                    stroke: isEditorial ? '#FFFDF9' : 'var(--card)',
                     fill: config.stroke,
                   }}
                 />
@@ -311,12 +413,18 @@ export function MonthlyImpactChart({
                 <CartesianGrid
                   strokeDasharray="3 3"
                   vertical={false}
-                  className="stroke-border/80"
+                  className={
+                    isEditorial ? 'stroke-[#EAE0CE] dark:stroke-border/80' : 'stroke-border/80'
+                  }
                 />
                 <XAxis
                   dataKey="month"
                   tick={{ fontSize: 12 }}
-                  className="fill-muted-foreground"
+                  className={
+                    isEditorial
+                      ? 'fill-[#525568] dark:fill-slate-400'
+                      : 'fill-muted-foreground'
+                  }
                   axisLine={false}
                   tickLine={false}
                   dy={6}
@@ -324,14 +432,22 @@ export function MonthlyImpactChart({
                 <YAxis
                   allowDecimals={config.decimals > 0}
                   tick={{ fontSize: 12 }}
-                  className="fill-muted-foreground"
+                  className={
+                    isEditorial
+                      ? 'fill-[#525568] dark:fill-slate-400'
+                      : 'fill-muted-foreground'
+                  }
                   axisLine={false}
                   tickLine={false}
                 />
                 <Tooltip
-                  cursor={{ fill: 'var(--secondary)', opacity: 0.55 }}
+                  cursor={{ fill: isEditorial ? '#F7F1E4' : 'var(--secondary)', opacity: 0.6 }}
                   content={
-                    <CustomTooltip config={config} series={normalizedSeries} />
+                    <CustomTooltip
+                      config={config}
+                      series={normalizedSeries}
+                      isEditorial={isEditorial}
+                    />
                   }
                 />
                 <Bar
@@ -345,9 +461,24 @@ export function MonthlyImpactChart({
             )}
           </ResponsiveContainer>
         ) : (
-          <div className="h-full flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/90 bg-secondary/25 text-center px-6 gap-2">
-            <TrendingUp className="w-5 h-5 text-muted-foreground/70" aria-hidden="true" />
-            <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
+          <div
+            className={`h-full flex flex-col items-center justify-center border border-dashed text-center px-6 gap-2 ${
+              isEditorial
+                ? 'rounded-sm border-[#CFC4B0] bg-[#F3EEE4]/65 dark:border-[#2B3B35] dark:bg-[#0F1412]'
+                : 'rounded-2xl border-border/90 bg-secondary/25'
+            }`}
+          >
+            <TrendingUp
+              className={`w-5 h-5 ${
+                isEditorial ? 'text-[#8B6217] dark:text-[#D6A94F]' : 'text-muted-foreground/70'
+              }`}
+              aria-hidden="true"
+            />
+            <p
+              className={`text-sm max-w-sm leading-relaxed ${
+                isEditorial ? 'text-[#4F5B54] dark:text-[#9AA89E]' : 'text-muted-foreground'
+              }`}
+            >
               {emptyMessage}
             </p>
           </div>
@@ -355,17 +486,31 @@ export function MonthlyImpactChart({
       </div>
 
       {showSummary && hasData && (
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border/70 text-xs text-muted-foreground">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 pt-4 border-t text-xs ${
+            isEditorial
+              ? 'border-[#DDD4C4] text-[#4F5B54] dark:border-[#26332D] dark:text-[#9AA89E]'
+              : 'border-border/70 text-muted-foreground'
+          }`}
+        >
           <span>
             6-month total:{' '}
-            <span className="font-semibold text-foreground tabular-nums">
+            <span
+              className={`font-semibold tabular-nums ${
+                isEditorial ? 'text-[#163026] dark:text-[#F2F0EA]' : 'text-foreground'
+              }`}
+            >
               {formatMetricValue(totalValue, config)} {config.unit}
             </span>
           </span>
           {peakEntry && (Number(peakEntry[config.key]) || 0) > 0 && (
             <span>
               Peak month:{' '}
-              <span className="font-semibold text-foreground">
+              <span
+                className={`font-semibold ${
+                  isEditorial ? 'text-[#163026] dark:text-[#F2F0EA]' : 'text-foreground'
+                }`}
+              >
                 {peakEntry.month}
               </span>{' '}
               <span className="tabular-nums">

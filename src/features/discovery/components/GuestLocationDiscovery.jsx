@@ -10,7 +10,6 @@ import {
   Search,
   UtensilsCrossed,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FoodCard } from '@/features/food-listings/components/FoodCard';
 import { fetchGuestNearbyListing } from '@/features/food-listings/services/foodService';
@@ -22,16 +21,9 @@ import { MAX_SEARCH_RADIUS_KM } from '@/features/discovery/constants/discoveryCo
 import { ROUTES } from '@/lib/constants/routes';
 import { useAuthGate } from '@/features/auth/hooks/useAuthGate';
 
-/**
- * Location-based food discovery flow strictly for unauthenticated visitors.
- * - Never requests browser location permission automatically on page load.
- * - Holds coordinates only in transient React memory (never persisted to storage).
- * - Displays at most ONE publicly safe listing with approximate distance.
- */
 export function GuestLocationDiscovery({ onOpenDetails }) {
   const { openLoginPrompt, requireAuth } = useAuthGate();
 
-  // status: 'idle' | 'locating' | 'manual' | 'result' | 'empty' | 'unavailable'
   const [status, setStatus] = useState('idle');
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [locationError, setLocationError] = useState('');
@@ -160,7 +152,6 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
     setListing(null);
     setDistanceLabel(null);
     setManualError('');
-    // Never re-trigger browser permission automatically after denial
     setStatus(permissionDenied ? 'manual' : 'idle');
   };
 
@@ -191,49 +182,38 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
 
   if (status === 'idle') {
     return (
-      <div className="relative max-w-2xl mx-auto">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-1 rounded-[28px] bg-[linear-gradient(115deg,rgba(59,130,246,0.22),rgba(139,92,246,0.2),rgba(236,72,153,0.18),rgba(249,115,22,0.2))] blur-xl opacity-80"
-        />
-        <div className="relative rounded-[24px] border border-border bg-card p-8 sm:p-11 shadow-soft-lg text-center space-y-6">
-          <div className="w-12 h-12 rounded-2xl border border-blue-100 dark:border-blue-900/60 bg-gradient-to-br from-blue-50 via-violet-50 to-pink-50 dark:from-blue-950/60 dark:via-violet-950/50 dark:to-pink-950/40 flex items-center justify-center mx-auto shadow-2xs">
-            <MapPin className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
-          </div>
-
-          <div className="space-y-2.5 max-w-md mx-auto">
-            <h3 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
-              Find food around your location.
+      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-8 sm:p-10 dark:border-[#29382E] dark:bg-[#17211B]">
+        <div className="grid lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-3">
+            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#A45638] dark:text-[#D98F72]">
+              <MapPin className="w-4 h-4" aria-hidden="true" />
+              <span>Privacy-first neighborhood lookup</span>
+            </p>
+            <h3 className="font-editorial text-2xl sm:text-3xl font-semibold tracking-tight text-[#183228] dark:text-[#F4F0E8]">
+              Check publicly shared meals near your area.
             </h3>
-            <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              Share your location to discover available food in your neighbourhood.
+            <p className="text-sm sm:text-[15px] text-[#4A554E] dark:text-[#C0CCC1] leading-relaxed max-w-xl">
+              Location lookups run strictly in browser memory and are never saved. Exact pickup instructions remain hidden until a donor approves your pickup request.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
-            <Button
+          <div className="lg:col-span-5 flex flex-col sm:flex-row lg:flex-col xl:flex-row items-stretch sm:items-center gap-3 lg:justify-end">
+            <button
               type="button"
-              size="lg"
               onClick={handleFetchMyLocation}
-              className="w-full sm:w-auto px-7 shadow-soft"
+              className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Navigation className="w-4 h-4 mr-2" />
-              Fetch My Location
-            </Button>
-            <Button
+              <Navigation className="w-4 h-4" />
+              <span>Fetch My Location</span>
+            </button>
+            <button
               type="button"
-              size="lg"
-              variant="outline"
               onClick={handleOpenManualForm}
-              className="w-full sm:w-auto bg-card"
+              className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FBF8F3] hover:bg-[#EDE6D8] text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-transparent dark:hover:bg-[#1E2B23] dark:text-[#ECE5D7] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
             >
-              Enter Area Manually
-            </Button>
+              <span>Enter Area Manually</span>
+            </button>
           </div>
-
-          <p className="text-xs text-muted-foreground/90">
-            We only ask when you click above. Your coordinates are never stored.
-          </p>
         </div>
       </div>
     );
@@ -241,154 +221,133 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
 
   if (status === 'locating') {
     return (
-      <div className="relative max-w-2xl mx-auto">
-        <div className="rounded-[24px] border border-border bg-card p-10 sm:p-12 shadow-soft text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl border border-border bg-secondary/70 flex items-center justify-center mx-auto">
-            <Loader2
-              className="w-5 h-5 text-[#8B5CF6] animate-spin"
-              aria-hidden="true"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <h3 className="font-display text-xl font-semibold text-foreground">
-              Finding available food near you...
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Checking publicly shared listings within {searchRadiusKm} km of your location.
-            </p>
-          </div>
-        </div>
+      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-10 sm:p-12 text-center space-y-3 dark:border-[#29382E] dark:bg-[#17211B]">
+        <Loader2
+          className="w-6 h-6 text-[#3F5E45] dark:text-[#9FC0A3] animate-spin mx-auto"
+          aria-hidden="true"
+        />
+        <h3 className="font-editorial text-2xl font-semibold text-[#183228] dark:text-[#F4F0E8]">
+          Checking nearby listings...
+        </h3>
+        <p className="text-sm text-[#4A554E] dark:text-[#B9C4BA]">
+          Searching within {searchRadiusKm} km of your location.
+        </p>
       </div>
     );
   }
 
   if (status === 'manual') {
     return (
-      <div className="relative max-w-2xl mx-auto">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-1 rounded-[28px] bg-gradient-to-r from-[#3B82F6]/15 via-[#8B5CF6]/15 to-[#F97316]/15 blur-xl opacity-70"
-        />
-        <div className="relative rounded-[24px] border border-border bg-card p-7 sm:p-10 shadow-soft-lg space-y-6">
-          <div className="text-center space-y-2 max-w-lg mx-auto">
-            <div className="w-11 h-11 rounded-2xl border border-violet-100 dark:border-violet-900/60 bg-violet-50 dark:bg-violet-950/50 flex items-center justify-center mx-auto mb-3">
-              <MapPin className="w-5 h-5 text-[#8B5CF6]" aria-hidden="true" />
+      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-7 sm:p-10 space-y-6 dark:border-[#29382E] dark:bg-[#17211B]">
+        <div className="max-w-xl space-y-1.5">
+          <h3 className="font-editorial text-2xl font-semibold text-[#183228] dark:text-[#F4F0E8]">
+            Enter your location manually
+          </h3>
+          <p className="text-sm text-[#4A554E] dark:text-[#B9C4BA] leading-relaxed">
+            {locationError ||
+              'Enter your city, locality, or PIN code to discover available food nearby.'}
+          </p>
+        </div>
+
+        <form onSubmit={handleManualSubmit} className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5 text-left">
+              <label
+                htmlFor="guest-discovery-city"
+                className="text-xs font-semibold text-[#183228] dark:text-[#F4F0E8]"
+              >
+                City
+              </label>
+              <Input
+                id="guest-discovery-city"
+                type="text"
+                placeholder="Enter city"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                maxLength={80}
+                autoComplete="address-level2"
+                className="rounded-md border-[#D8CEBC] bg-[#FBF8F3] focus-visible:ring-[#A45638] dark:border-[#2D3B34] dark:bg-[#101613]"
+              />
             </div>
-            <h3 className="font-display text-2xl font-semibold tracking-tight text-foreground">
-              Enter your location manually
-            </h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              {locationError ||
-                'Enter your city, locality, or PIN code to discover available food nearby.'}
-            </p>
+
+            <div className="space-y-1.5 text-left">
+              <label
+                htmlFor="guest-discovery-area"
+                className="text-xs font-semibold text-[#183228] dark:text-[#F4F0E8]"
+              >
+                Area or locality
+              </label>
+              <Input
+                id="guest-discovery-area"
+                type="text"
+                placeholder="Enter area or locality"
+                value={area}
+                onChange={(e) => setArea(e.target.value)}
+                maxLength={100}
+                autoComplete="off"
+                className="rounded-md border-[#D8CEBC] bg-[#FBF8F3] focus-visible:ring-[#A45638] dark:border-[#2D3B34] dark:bg-[#101613]"
+              />
+            </div>
+
+            <div className="space-y-1.5 text-left">
+              <label
+                htmlFor="guest-discovery-pin"
+                className="text-xs font-semibold text-[#183228] dark:text-[#F4F0E8]"
+              >
+                PIN code
+              </label>
+              <Input
+                id="guest-discovery-pin"
+                type="text"
+                placeholder="Enter PIN code"
+                value={pinCode}
+                onChange={(e) => setPinCode(e.target.value)}
+                maxLength={20}
+                inputMode="text"
+                autoComplete="postal-code"
+                className="rounded-md border-[#D8CEBC] bg-[#FBF8F3] focus-visible:ring-[#A45638] dark:border-[#2D3B34] dark:bg-[#101613]"
+              />
+            </div>
           </div>
 
-          <form onSubmit={handleManualSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div className="space-y-1.5 text-left">
-                <label
-                  htmlFor="guest-discovery-city"
-                  className="text-xs font-medium text-foreground"
-                >
-                  City
-                </label>
-                <Input
-                  id="guest-discovery-city"
-                  type="text"
-                  placeholder="Enter city"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  maxLength={80}
-                  autoComplete="address-level2"
-                />
-              </div>
-
-              <div className="space-y-1.5 text-left">
-                <label
-                  htmlFor="guest-discovery-area"
-                  className="text-xs font-medium text-foreground"
-                >
-                  Area or locality
-                </label>
-                <Input
-                  id="guest-discovery-area"
-                  type="text"
-                  placeholder="Enter area or locality"
-                  value={area}
-                  onChange={(e) => setArea(e.target.value)}
-                  maxLength={100}
-                  autoComplete="off"
-                />
-              </div>
-
-              <div className="space-y-1.5 text-left">
-                <label
-                  htmlFor="guest-discovery-pin"
-                  className="text-xs font-medium text-foreground"
-                >
-                  PIN code
-                </label>
-                <Input
-                  id="guest-discovery-pin"
-                  type="text"
-                  placeholder="Enter PIN code"
-                  value={pinCode}
-                  onChange={(e) => setPinCode(e.target.value)}
-                  maxLength={20}
-                  inputMode="text"
-                  autoComplete="postal-code"
-                />
-              </div>
-            </div>
-
-            {manualError && (
-              <p className="text-xs text-destructive text-center" role="alert">
-                {manualError}
-              </p>
-            )}
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-              <Button
-                type="submit"
-                size="lg"
-                disabled={manualSubmitting}
-                className="w-full sm:w-auto px-7 shadow-soft"
-              >
-                {manualSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Searching...
-                  </>
-                ) : (
-                  <>
-                    <Search className="w-4 h-4 mr-2" />
-                    Fetch Food
-                  </>
-                )}
-              </Button>
-
-              {!permissionDenied && (
-                <Button
-                  type="button"
-                  size="lg"
-                  variant="outline"
-                  onClick={handleFetchMyLocation}
-                  disabled={manualSubmitting}
-                  className="w-full sm:w-auto bg-card"
-                >
-                  <Navigation className="w-4 h-4 mr-2" />
-                  Use My Location
-                </Button>
-              )}
-            </div>
-          </form>
-
-          {permissionDenied && (
-            <p className="text-center text-xs text-muted-foreground">
-              You can update location permissions anytime in your browser settings.
+          {manualError && (
+            <p className="text-xs text-destructive" role="alert">
+              {manualError}
             </p>
           )}
-        </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={manualSubmitting}
+              className="inline-flex items-center justify-center gap-2 h-11 px-7 rounded-md bg-[#183228] hover:bg-[#224538] disabled:opacity-60 text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer"
+            >
+              {manualSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Searching...</span>
+                </>
+              ) : (
+                <>
+                  <Search className="w-4 h-4" />
+                  <span>Fetch Food</span>
+                </>
+              )}
+            </button>
+
+            {!permissionDenied && (
+              <button
+                type="button"
+                onClick={handleFetchMyLocation}
+                disabled={manualSubmitting}
+                className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FBF8F3] hover:bg-[#EDE6D8] text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-transparent dark:hover:bg-[#1E2B23] dark:text-[#ECE5D7] text-sm font-medium transition-colors cursor-pointer"
+              >
+                <Navigation className="w-4 h-4" />
+                <span>Use My Location</span>
+              </button>
+            )}
+          </div>
+        </form>
       </div>
     );
   }
@@ -396,16 +355,18 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
   if (status === 'result' && listing) {
     return (
       <div className="space-y-8">
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-border bg-card text-xs font-medium text-foreground shadow-2xs">
-            <MapPin className="w-3.5 h-3.5 text-[#3B82F6] shrink-0" aria-hidden="true" />
-            Showing nearest meal near{' '}
-            <span className="font-semibold">{searchLabel || 'your area'}</span>
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#D4DCCB] dark:border-[#29382E] pb-4 text-sm">
+          <p className="inline-flex items-center gap-2 text-[#183228] dark:text-[#F4F0E8]">
+            <MapPin className="w-4 h-4 text-[#A45638] dark:text-[#D98F72]" aria-hidden="true" />
+            <span>
+              Nearest public listing near{' '}
+              <strong className="font-semibold">{searchLabel || 'your area'}</strong>
+            </span>
+          </p>
           <button
             type="button"
             onClick={handleChangeLocation}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A45638] dark:text-[#D98F72] hover:text-[#183228] dark:hover:text-[#F4F0E8] transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             Change Location
@@ -422,19 +383,18 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
           />
         </div>
 
-        <div className="text-center space-y-3.5 pt-1">
-          <p className="text-sm text-muted-foreground">
-            Want to explore more food? Sign in to discover all available listings.
+        <div className="text-center space-y-3 pt-1">
+          <p className="text-sm text-[#4A554E] dark:text-[#B9C4BA]">
+            Sign in to explore every available listing in your neighborhood.
           </p>
-          <Button
+          <button
             type="button"
-            size="default"
             onClick={handleSignInToExplore}
-            className="shadow-soft"
+            className="inline-flex items-center justify-center gap-2 h-11 px-7 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer"
           >
-            <LogIn className="w-4 h-4 mr-1.5" />
-            Sign In
-          </Button>
+            <LogIn className="w-4 h-4" />
+            <span>Sign In</span>
+          </button>
         </div>
       </div>
     );
@@ -442,78 +402,71 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
 
   if (status === 'unavailable') {
     return (
-      <div className="max-w-xl mx-auto rounded-[24px] border border-border bg-card p-8 sm:p-10 shadow-soft text-center space-y-5">
-        <div className="w-12 h-12 rounded-2xl border border-border bg-secondary flex items-center justify-center mx-auto">
-          <MapPin className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-        </div>
-        <div className="space-y-2">
-          <h3 className="font-display text-xl font-semibold text-foreground">
+      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 dark:border-[#29382E] dark:bg-[#17211B]">
+        <div className="space-y-2 max-w-xl">
+          <h3 className="font-editorial text-2xl font-semibold text-[#183228] dark:text-[#F4F0E8]">
             Guest discovery needs public rules enabled
           </h3>
-          <p className="text-sm text-muted-foreground leading-relaxed">
+          <p className="text-sm text-[#4A554E] dark:text-[#B9C4BA] leading-relaxed">
             Sign in to browse nearby food listings right now, or deploy the updated{' '}
-            <span className="font-mono text-xs text-foreground/80">public_listings</span>{' '}
-            rule from{' '}
-            <span className="font-mono text-xs text-foreground/80">
-              docs/firebase/firestore.rules
-            </span>
-            .
+            <span className="font-mono text-xs text-[#183228] dark:text-[#F4F0E8]">
+              public_listings
+            </span>{' '}
+            rule.
           </p>
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-          <Button
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <button
             type="button"
             onClick={handleSignInToExplore}
-            className="shadow-soft"
+            className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer"
           >
-            <LogIn className="w-4 h-4 mr-1.5" />
-            Sign In
-          </Button>
-          <Button
+            <LogIn className="w-4 h-4" />
+            <span>Sign In</span>
+          </button>
+          <button
             type="button"
-            variant="outline"
             onClick={handleChangeLocation}
-            className="bg-card"
+            className="inline-flex items-center justify-center h-11 px-6 rounded-md border border-[#183228]/25 text-[#183228] hover:bg-[#EDE6D8] dark:border-[#C2CCC4]/30 dark:text-[#ECE5D7] dark:hover:bg-[#1E2B23] text-sm font-medium transition-colors cursor-pointer"
           >
             Change Location
-          </Button>
+          </button>
         </div>
       </div>
     );
   }
 
-  // Empty state: no nearby food available
   return (
-    <div className="max-w-xl mx-auto rounded-[24px] border border-border bg-card p-8 sm:p-10 shadow-soft text-center space-y-5">
-      <div className="w-12 h-12 rounded-2xl border border-border bg-secondary flex items-center justify-center mx-auto">
-        <UtensilsCrossed className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+    <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 dark:border-[#29382E] dark:bg-[#17211B]">
+      <div className="flex items-start gap-4 max-w-xl">
+        <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#EBF0E5] text-[#3F5E45] dark:bg-[#1E2C22] dark:text-[#9FC0A3] shrink-0">
+          <UtensilsCrossed className="w-5 h-5" aria-hidden="true" />
+        </div>
+        <div className="space-y-1.5">
+          <h3 className="font-editorial text-2xl font-semibold text-[#183228] dark:text-[#F4F0E8]">
+            No food listings available near your location right now.
+          </h3>
+          <p className="text-sm text-[#4A554E] dark:text-[#B9C4BA] leading-relaxed">
+            Try another neighborhood or check back soon. You can also share surplus food with neighbors.
+          </p>
+        </div>
       </div>
-      <div className="space-y-2">
-        <h3 className="font-display text-xl font-semibold text-foreground">
-          No food listings available near your location right now.
-        </h3>
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          Check another location or visit again later. You can also contribute by sharing
-          surplus food.
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-        <Button
+      <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <button
           type="button"
           onClick={handleOpenManualForm}
-          className="shadow-soft"
+          className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer"
         >
-          <MapPin className="w-4 h-4 mr-1.5" />
-          Change Location
-        </Button>
-        <Button
+          <MapPin className="w-4 h-4" />
+          <span>Change Location</span>
+        </button>
+        <button
           type="button"
-          variant="outline"
           onClick={handleDonateClick}
-          className="bg-card"
+          className="inline-flex items-center justify-center h-11 px-6 rounded-md border border-[#183228]/25 text-[#183228] hover:bg-[#EDE6D8] dark:border-[#C2CCC4]/30 dark:text-[#ECE5D7] dark:hover:bg-[#1E2B23] text-sm font-medium transition-colors cursor-pointer"
         >
           Donate Food
-        </Button>
+        </button>
       </div>
     </div>
   );

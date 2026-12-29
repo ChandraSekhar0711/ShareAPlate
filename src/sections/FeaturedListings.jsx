@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowRight, UtensilsCrossed } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { SectionHeading } from '@/components/shared/SectionHeading';
 import { FoodGrid } from '@/components/shared/FoodGrid';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Loading } from '@/components/common/Loading';
@@ -98,37 +96,46 @@ export function FeaturedListings() {
   return (
     <section
       id="nearby-food"
-      className="scroll-mt-20 border-b border-border/80 bg-secondary/40"
+      className="relative scroll-mt-20 border-b border-[#EAE0CE] bg-[#FCF9F4] dark:border-border/80 dark:bg-[#0D1020]"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-10">
-        <SectionHeading
-          title="Food available near you"
-          description={
-            isGuest
-              ? 'Check publicly shared surplus meals around your location.'
-              : 'Discover surplus food shared by your community.'
-          }
-          action={
-            user ? (
-              <Button asChild variant="outline" className="bg-card">
-                <a href={ROUTES.FOOD}>
-                  View All Food
-                  <ArrowRight className="w-4 h-4 ml-1.5" />
-                </a>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                className="bg-card"
-                onClick={handleViewAll}
-              >
-                View All Food
-                <ArrowRight className="w-4 h-4 ml-1.5" />
-              </Button>
-            )
-          }
-        />
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-24 space-y-10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="max-w-2xl space-y-3">
+            <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-[#9A7422] dark:text-[#D9B45A]">
+              Nearby Surplus Food
+            </p>
+            <h2 className="font-editorial text-3xl sm:text-4xl lg:text-[2.75rem] font-bold leading-[1.12] tracking-[-0.02em] text-[#141842] dark:text-[#F4F5FB]">
+              Food available{' '}
+              <span className="italic font-semibold text-[#9A7422] dark:text-[#D9B45A]">
+                near you.
+              </span>
+            </h2>
+            <p className="text-sm sm:text-base leading-relaxed text-[#45485C] dark:text-slate-300">
+              {isGuest
+                ? 'Check publicly shared surplus meals around your location.'
+                : 'Discover surplus food shared by your community.'}
+            </p>
+          </div>
+
+          {user ? (
+            <a
+              href={ROUTES.FOOD}
+              className="group inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full border border-[#B08A30]/75 bg-[#FCF9F4] hover:bg-[#F5EBD6] text-[#8E6A1C] dark:border-[#D9B45A]/60 dark:bg-transparent dark:hover:bg-[#D9B45A]/10 dark:text-[#E5C672] text-sm font-semibold transition-all duration-200 whitespace-nowrap shrink-0"
+            >
+              <span>View All Food</span>
+              <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={handleViewAll}
+              className="group inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full border border-[#B08A30]/75 bg-[#FCF9F4] hover:bg-[#F5EBD6] text-[#8E6A1C] dark:border-[#D9B45A]/60 dark:bg-transparent dark:hover:bg-[#D9B45A]/10 dark:text-[#E5C672] text-sm font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>View All Food</span>
+              <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </button>
+          )}
+        </div>
 
         {authLoading ? (
           <Loading label="Loading available food listings" rows={1} />

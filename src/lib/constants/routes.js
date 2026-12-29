@@ -2,6 +2,10 @@ export const ROUTES = {
   // Public
   HOME: '/',
   ABOUT: '/about',
+  JOURNAL: '/journal',
+  VOLUNTEER: '/volunteer',
+  PARTNERS: '/partners',
+  EVENTS: '/events',
 
   // Auth
   LOGIN: '/login',
@@ -26,12 +30,41 @@ export const ROUTES = {
   ADMIN_REPORTS: '/admin/reports',
 };
 
+export const COMMUNITY_DROPDOWN_ITEMS = [
+  {
+    label: 'Community Stories',
+    href: '/#stories',
+    description: 'How donors, volunteers, and groups share food.',
+  },
+  {
+    label: 'Volunteer',
+    href: ROUTES.VOLUNTEER,
+    description: 'Explore ways to lend your time locally.',
+  },
+  {
+    label: 'Events',
+    href: ROUTES.EVENTS,
+    description: 'Drives, workshops, and upcoming gatherings.',
+  },
+  {
+    label: 'Campaigns',
+    href: '/#campaigns',
+    description: 'Planned initiatives and seasonal food drives.',
+  },
+  {
+    label: 'Partners',
+    href: ROUTES.PARTNERS,
+    description: 'Collaborate as a kitchen, cafe, or NGO.',
+  },
+];
+
 export const PUBLIC_NAV_ITEMS = [
-  { label: 'Browse Food', href: ROUTES.FOOD },
-  { label: 'Donate Food', href: ROUTES.DONATE },
+  { label: 'Discover', href: '/#nearby-food' },
   { label: 'How It Works', href: '/#how-it-works' },
-  { label: 'Community Impact', href: '/#impact' },
-  { label: 'About Us', href: ROUTES.ABOUT },
+  { label: 'Community', href: '/#stories', children: COMMUNITY_DROPDOWN_ITEMS },
+  { label: 'Impact', href: '/#impact' },
+  { label: 'Journal', href: ROUTES.JOURNAL },
+  { label: 'About', href: ROUTES.ABOUT },
 ];
 
 export const DASHBOARD_NAV_ITEMS = [

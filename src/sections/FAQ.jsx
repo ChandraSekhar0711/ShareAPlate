@@ -9,8 +9,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { SectionHeading } from '@/components/shared/SectionHeading';
-import { GradientText } from '@/components/shared/GradientText';
 import { RESERVATION_EXPIRY_MINUTES } from '@/features/food-listings/constants/foodCategories';
 
 const EXPIRY_WINDOW_LABEL =
@@ -149,20 +147,23 @@ export function FAQ() {
   return (
     <section
       id="faq"
-      className="scroll-mt-20 border-b border-border/80 bg-secondary/35"
+      className="relative scroll-mt-20 border-b border-[#EAE0CE] bg-[#FCF9F4] dark:border-border/80 dark:bg-[#0D1020]"
     >
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-10">
-        <SectionHeading
-          align="center"
-          eyebrow="FAQ"
-          title={
-            <>
-              Questions from{' '}
-              <GradientText variant="brand">donors &amp; receivers.</GradientText>
-            </>
-          }
-          description="Clear answers on food safety guidelines, reservation policies, pickup windows, and keeping every handoff safe."
-        />
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-24 space-y-10">
+        <div className="mx-auto max-w-2xl text-center space-y-3">
+          <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-[#9A7422] dark:text-[#D9B45A]">
+            FAQ
+          </p>
+          <h2 className="font-editorial text-3xl sm:text-4xl lg:text-[2.75rem] font-bold leading-[1.12] tracking-[-0.02em] text-[#141842] dark:text-[#F4F5FB]">
+            Questions from{' '}
+            <span className="italic font-semibold text-[#9A7422] dark:text-[#D9B45A]">
+              donors &amp; receivers.
+            </span>
+          </h2>
+          <p className="text-sm sm:text-base leading-relaxed text-[#45485C] dark:text-slate-300">
+            Clear answers on food safety guidelines, reservation policies, pickup windows, and keeping every handoff safe.
+          </p>
+        </div>
 
         <div
           role="tablist"
@@ -178,10 +179,10 @@ export function FAQ() {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveCategory(category.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer border ${
+                className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer border ${
                   selected
-                    ? 'bg-foreground text-background border-foreground shadow-soft'
-                    : 'bg-card text-muted-foreground border-border hover:text-foreground hover:border-foreground/25'
+                    ? 'bg-[#181C49] text-white border-[#181C49] shadow-xs dark:bg-[#E5C672] dark:text-[#12152A] dark:border-[#E5C672]'
+                    : 'bg-[#FFFDF9] text-[#45485C] border-[#E5D9C3] hover:text-[#141842] hover:border-[#B08A30]/70 dark:bg-[#161B30] dark:text-slate-300 dark:border-border dark:hover:text-[#F4F5FB]'
                 }`}
               >
                 {category.label}
@@ -190,31 +191,31 @@ export function FAQ() {
           })}
         </div>
 
-        <div className="rounded-[24px] border border-border bg-card px-5 sm:px-8 py-2 shadow-soft">
+        <div className="rounded-[24px] border border-[#E5D9C3] bg-[#FFFDF9] px-5 sm:px-8 py-2 shadow-[0_12px_36px_-18px_rgba(20,24,66,0.12)] dark:border-border dark:bg-[#161B30]">
           <Accordion type="single" collapsible className="w-full">
             {visibleItems.map((item) => (
               <AccordionItem
                 key={item.id}
                 value={item.id}
-                className="border-border/70 last:border-b-0"
+                className="border-[#EAE0CE] dark:border-border/70 last:border-b-0"
               >
                 <AccordionTrigger className="py-5 text-left hover:no-underline group">
                   <div className="space-y-1 pr-2">
                     {activeCategory === 'all' && (
-                      <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9A7422] dark:text-[#D9B45A]">
                         {item.categoryLabel}
-                        <span className="mx-1.5 text-border">·</span>
-                        <span className="normal-case tracking-normal font-normal">
+                        <span className="mx-1.5 text-[#D8CBB2] dark:text-border">·</span>
+                        <span className="normal-case tracking-normal font-medium text-[#6B6E82] dark:text-slate-400">
                           {item.audience}
                         </span>
                       </p>
                     )}
-                    <span className="block font-display text-[15px] sm:text-base font-semibold text-foreground group-hover:text-[#3B82F6] transition-colors leading-snug">
+                    <span className="block text-[15px] sm:text-base font-semibold text-[#141842] group-hover:text-[#9A7422] dark:text-[#F4F5FB] dark:group-hover:text-[#D9B45A] transition-colors leading-snug">
                       {item.question}
                     </span>
                   </div>
                 </AccordionTrigger>
-                <AccordionContent className="pb-5 text-sm text-muted-foreground leading-relaxed">
+                <AccordionContent className="pb-5 text-sm text-[#45485C] dark:text-slate-300 leading-relaxed">
                   {item.answer}
                 </AccordionContent>
               </AccordionItem>
@@ -222,11 +223,11 @@ export function FAQ() {
           </Accordion>
         </div>
 
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="text-center text-sm text-[#525568] dark:text-slate-400">
           Still have a question about sharing or picking up food?{' '}
           <Link
             href="/about#contact"
-            className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4 decoration-border hover:decoration-foreground transition-colors"
+            className="inline-flex items-center gap-1 font-semibold text-[#141842] underline underline-offset-4 decoration-[#B08A30]/70 hover:text-[#9A7422] dark:text-[#E5C672] dark:decoration-[#D9B45A]/50 transition-colors"
           >
             Reach out to our team
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
