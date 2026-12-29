@@ -1,4 +1,4 @@
-import { DM_Sans, IBM_Plex_Mono, Playfair_Display } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
@@ -6,24 +6,49 @@ import { AuthPromptProvider } from '@/features/auth/context/AuthPromptContext';
 import { PushNotificationBridge } from '@/features/notifications/components/PushNotificationBridge';
 import { Toaster } from 'sonner';
 
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const dmSans = localFont({
+  src: '../fonts/dm-sans-latin.woff2',
+  weight: '100 1000',
+  style: 'normal',
   variable: '--font-inter',
   display: 'swap',
 });
 
-const playfairDisplay = Playfair_Display({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  style: ['normal', 'italic'],
+const playfairDisplay = localFont({
+  src: [
+    {
+      path: '../fonts/playfair-display-latin.woff2',
+      weight: '400 900',
+      style: 'normal',
+    },
+    {
+      path: '../fonts/playfair-display-italic-latin.woff2',
+      weight: '400 900',
+      style: 'italic',
+    },
+  ],
   variable: '--font-playfair',
   display: 'swap',
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const ibmPlexMono = localFont({
+  src: [
+    {
+      path: '../fonts/ibm-plex-mono-400-latin.woff2',
+      weight: '400',
+      style: 'normal',
+    },
+    {
+      path: '../fonts/ibm-plex-mono-500-latin.woff2',
+      weight: '500',
+      style: 'normal',
+    },
+    {
+      path: '../fonts/ibm-plex-mono-600-latin.woff2',
+      weight: '600',
+      style: 'normal',
+    },
+  ],
   variable: '--font-ibm-plex-mono',
   display: 'swap',
 });
