@@ -14,7 +14,7 @@ export function CommunityStoriesSection() {
       aria-labelledby="stories-heading"
       className="relative scroll-mt-20 border-b border-[#E5DCCB] bg-[#FBF8F3] dark:border-[#25302B] dark:bg-[#101613]"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-24 space-y-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-24 space-y-9 sm:space-y-12">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#A45638] dark:text-[#D98F72]">
@@ -35,7 +35,7 @@ export function CommunityStoriesSection() {
 
           <Link
             href={ROUTES.JOURNAL}
-            className="group inline-flex items-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FFFDF9] hover:bg-[#EFE7D8] text-sm font-semibold text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-[#161E1A] dark:hover:bg-[#212D27] dark:text-[#F4F0E8] transition-colors whitespace-nowrap shrink-0"
+            className="group inline-flex w-full md:w-auto items-center justify-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FFFDF9] hover:bg-[#EFE7D8] text-sm font-semibold text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-[#161E1A] dark:hover:bg-[#212D27] dark:text-[#F4F0E8] transition-colors whitespace-nowrap shrink-0"
           >
             <span>Explore Stories &amp; Guides</span>
             <ArrowRight className="w-4 h-4 text-[#A45638] dark:text-[#D98F72] transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -55,7 +55,7 @@ export function CommunityStoriesSection() {
                 />
               </div>
 
-              <div className="p-7 sm:p-8 space-y-4">
+              <div className="p-5 sm:p-8 space-y-3.5 sm:space-y-4">
                 <p className="text-xs text-[#636E5E] dark:text-[#9DA997]">
                   <span className="font-semibold text-[#A45638] dark:text-[#D98F72]">
                     Featured · {featured.category}

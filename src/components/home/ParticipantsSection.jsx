@@ -86,7 +86,7 @@ export function ParticipantsSection() {
       aria-labelledby="participate-heading"
       className="relative scroll-mt-20 border-b border-[#E1D7C6] bg-[#F3ECE0] dark:border-[#25302B] dark:bg-[#151C18]"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-24 space-y-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-24 space-y-9 sm:space-y-12">
         <div className="max-w-2xl mx-auto text-center space-y-3">
           <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#5A6754] dark:text-[#A9B79F]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#5A6754] dark:bg-[#A9B79F]" aria-hidden="true" />
@@ -110,7 +110,7 @@ export function ParticipantsSection() {
             return (
               <article
                 key={role.id}
-                className="flex flex-col rounded-2xl border border-[#DFD5C3] bg-[#FFFDF9] p-7 dark:border-[#27332D] dark:bg-[#161F1A] transition-colors hover:border-[#C6B9A3] dark:hover:border-[#3A4A41] space-y-5"
+                className="flex flex-col rounded-2xl border border-[#DFD5C3] bg-[#FFFDF9] p-5 sm:p-7 dark:border-[#27332D] dark:bg-[#161F1A] transition-colors hover:border-[#C6B9A3] dark:hover:border-[#3A4A41] space-y-4 sm:space-y-5 min-w-0"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div

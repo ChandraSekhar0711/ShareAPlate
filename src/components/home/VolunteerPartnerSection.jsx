@@ -15,7 +15,7 @@ export function VolunteerPartnerSection() {
       aria-labelledby="volunteer-partner-heading"
       className="relative scroll-mt-20 border-b border-[#E5DCCB] bg-[#FBF8F3] dark:border-[#25302B] dark:bg-[#101613]"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-24 space-y-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-24 space-y-9 sm:space-y-12">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#3F5E45] dark:text-[#9FC0A3]">
@@ -37,7 +37,7 @@ export function VolunteerPartnerSection() {
 
         <div className="grid lg:grid-cols-2 gap-7">
           {/* Path 01: Volunteer */}
-          <article className="flex flex-col justify-between rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] p-6 sm:p-8 dark:border-[#26332D] dark:bg-[#161E1A] space-y-6">
+          <article className="flex flex-col justify-between rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] p-5 sm:p-8 dark:border-[#26332D] dark:bg-[#161E1A] space-y-6 min-w-0">
             <div className="space-y-5">
               <div className="overflow-hidden rounded-xl aspect-[16/10] bg-[#EAE2D3] dark:bg-[#1F2A24]">
                 <ImageWithFallback
@@ -74,15 +74,15 @@ export function VolunteerPartnerSection() {
               </ul>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 pt-1">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-1">
               <Link
                 href={ROUTES.VOLUNTEER}
-                className="group inline-flex items-center gap-2 h-11 px-6 rounded-md bg-[#3F5E45] hover:bg-[#334C38] text-[#FBF8F3] dark:bg-[#8FB394] dark:hover:bg-[#A4C4A8] dark:text-[#121D14] text-sm font-semibold transition-colors whitespace-nowrap"
+                className="group inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-6 rounded-md bg-[#3F5E45] hover:bg-[#334C38] text-[#FBF8F3] dark:bg-[#8FB394] dark:hover:bg-[#A4C4A8] dark:text-[#121D14] text-sm font-semibold transition-colors whitespace-nowrap"
               >
                 <span>Become a Volunteer</span>
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               </Link>
-              <span className="text-xs text-[#636E5E] dark:text-[#9DA997]">
+              <span className="text-xs text-[#636E5E] dark:text-[#9DA997] text-center sm:text-left">
                 Placements depend on local needs.
               </span>
             </div>
@@ -91,7 +91,7 @@ export function VolunteerPartnerSection() {
           {/* Path 02: Partner */}
           <article
             id="partners"
-            className="scroll-mt-24 flex flex-col justify-between rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] p-6 sm:p-8 dark:border-[#26332D] dark:bg-[#161E1A] space-y-6"
+            className="scroll-mt-24 flex flex-col justify-between rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] p-5 sm:p-8 dark:border-[#26332D] dark:bg-[#161E1A] space-y-6 min-w-0"
           >
             <div className="space-y-5">
               <div className="overflow-hidden rounded-xl aspect-[16/10] bg-[#EAE2D3] dark:bg-[#1F2A24]">
@@ -129,17 +129,17 @@ export function VolunteerPartnerSection() {
               </ul>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 pt-1">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-1">
               <Link
                 href={ROUTES.PARTNERS}
-                className="group inline-flex items-center gap-2 h-11 px-6 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-semibold transition-colors whitespace-nowrap"
+                className="group inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-6 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-semibold transition-colors whitespace-nowrap"
               >
                 <span>Partner With Us</span>
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               </Link>
               <Link
                 href={`${ROUTES.PARTNERS}#network`}
-                className="text-sm font-semibold text-[#183228] hover:text-[#A45638] dark:text-[#E7DFCE] dark:hover:text-[#D98F72] underline underline-offset-4 decoration-[#CFC3AE] transition-colors whitespace-nowrap"
+                className="text-sm font-semibold text-center sm:text-left text-[#183228] hover:text-[#A45638] dark:text-[#E7DFCE] dark:hover:text-[#D98F72] underline underline-offset-4 decoration-[#CFC3AE] transition-colors whitespace-nowrap"
               >
                 Explore Partner Network
               </Link>
@@ -148,7 +148,7 @@ export function VolunteerPartnerSection() {
         </div>
 
         {/* Open Partner Types Strip */}
-        <div className="rounded-2xl border border-[#E5DCCB] bg-[#F3ECE0]/75 p-6 space-y-2 dark:border-[#26332D] dark:bg-[#151C18]">
+        <div className="rounded-2xl border border-[#E5DCCB] bg-[#F3ECE0]/75 p-5 sm:p-6 space-y-2 dark:border-[#26332D] dark:bg-[#151C18]">
           <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#183228] dark:text-[#F4F0E8]">
               Organizations welcome to collaborate

@@ -250,7 +250,7 @@ export function ImpactSection() {
       aria-labelledby="impact-heading"
       className="relative scroll-mt-20 border-b border-[#E5DCCB] bg-[#FBF8F3] dark:border-[#25302B] dark:bg-[#101613]"
     >
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-24 space-y-12">
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-24 space-y-9 sm:space-y-12">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#3F5E45] dark:text-[#9FC0A3]">
@@ -269,7 +269,7 @@ export function ImpactSection() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 shrink-0 w-full lg:w-auto">
             {!dataReady && !loading && (
               <button
                 type="button"
@@ -279,16 +279,16 @@ export function ImpactSection() {
                     reason: 'Sign in to view live community impact metrics.',
                   })
                 }
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-5 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
-                <LogIn className="w-4 h-4" aria-hidden="true" />
+                <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Sign In to View Live Data</span>
               </button>
             )}
             <AuthGatedLink
               href={ROUTES.IMPACT}
               reason="Sign in to open the full community impact report."
-              className="group inline-flex items-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FFFDF9] hover:bg-[#EFE7D8] text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-[#161E1A] dark:hover:bg-[#212D27] dark:text-[#F4F0E8] text-sm font-semibold transition-colors whitespace-nowrap"
+              className="group inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FFFDF9] hover:bg-[#EFE7D8] text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-[#161E1A] dark:hover:bg-[#212D27] dark:text-[#F4F0E8] text-sm font-semibold transition-colors whitespace-nowrap"
             >
               <span>Full Impact Report</span>
               <ArrowRight className="w-4 h-4 text-[#A45638] dark:text-[#D98F72] transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -317,17 +317,17 @@ export function ImpactSection() {
                 return (
                   <div
                     key={stat.label}
-                    className={`rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] p-6 dark:border-[#26332D] dark:bg-[#161E1A] transition-colors ${accent.borderHover} space-y-2.5`}
+                    className={`rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] p-5 sm:p-6 dark:border-[#26332D] dark:bg-[#161E1A] transition-colors ${accent.borderHover} space-y-2.5 min-w-0`}
                   >
-                    <p className="inline-flex items-center gap-2 text-xs text-[#5B665D] dark:text-[#A4B0A6]">
-                      <span className={`w-2 h-2 rounded-full ${accent.dot}`} aria-hidden="true" />
+                    <p className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5B665D] dark:text-[#A4B0A6]">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${accent.dot}`} aria-hidden="true" />
                       <span className={`font-semibold ${accent.basisText}`}>
                         {stat.basis}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>{stat.label}</span>
                     </p>
-                    <p className="font-editorial text-4xl font-semibold tracking-tight text-[#183228] dark:text-[#F4F0E8] tabular-nums leading-none">
+                    <p className="font-editorial text-3xl sm:text-4xl font-semibold tracking-tight text-[#183228] dark:text-[#F4F0E8] tabular-nums leading-none">
                       {dataReady ? (
                         <CountUpValue
                           value={stat.value}
@@ -350,7 +350,7 @@ export function ImpactSection() {
             </div>
 
             {/* Secondary Live Snapshot Strip */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 rounded-2xl border border-[#E5DCCB] bg-[#F3ECE0]/75 px-6 py-5 dark:border-[#26332D] dark:bg-[#151C18]">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 rounded-2xl border border-[#E5DCCB] bg-[#F3ECE0]/75 p-4 sm:px-6 sm:py-5 dark:border-[#26332D] dark:bg-[#151C18]">
               {secondaryRow.map((item) => (
                 <div key={item.label} className="space-y-1">
                   <p className="text-xs text-[#5B665D] dark:text-[#A4B0A6]">{item.label}</p>

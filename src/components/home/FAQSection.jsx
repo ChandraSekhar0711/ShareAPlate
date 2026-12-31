@@ -132,10 +132,10 @@ export function FAQSection() {
       aria-labelledby="faq-heading"
       className="relative scroll-mt-20 border-b border-[#E5DCCB] dark:border-[#25302B] bg-[#FBF8F3] dark:bg-[#101613]"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
-        <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-24">
+        <div className="grid lg:grid-cols-12 gap-8 sm:gap-12 lg:gap-16 items-start">
           {/* Left Sticky Heading + Filter */}
-          <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-7">
+          <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-6 sm:space-y-7 min-w-0">
             <div className="space-y-3">
               <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#5A6754] dark:text-[#A9B79F]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#A45638] dark:bg-[#D98F72]" aria-hidden="true" />
@@ -155,7 +155,7 @@ export function FAQSection() {
             <nav
               role="tablist"
               aria-label="Filter frequently asked questions"
-              className="flex flex-row lg:flex-col overflow-x-auto lg:overflow-visible gap-2"
+              className="flex flex-row lg:flex-col overflow-x-auto lg:overflow-visible gap-2 -mx-4 px-4 pb-1 sm:mx-0 sm:px-0 lg:pb-0"
             >
               {FAQ_CATEGORIES.map((category) => {
                 const selected = activeCategory === category.id;
@@ -166,7 +166,7 @@ export function FAQSection() {
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setActiveCategory(category.id)}
-                    className={`flex items-center justify-between gap-2 px-4 py-2.5 rounded-lg text-left text-sm transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 rounded-lg text-left text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       selected
                         ? 'bg-[#F3ECE0] font-semibold text-[#183228] border border-[#DFD5C3] dark:bg-[#1A241E] dark:text-[#F4F0E8] dark:border-[#2C3A31]'
                         : 'font-medium text-[#636E5E] hover:text-[#183228] hover:bg-[#F3ECE0]/60 dark:text-[#9DA997] dark:hover:text-[#F4F0E8] dark:hover:bg-[#18211B]/70 border border-transparent'
@@ -197,8 +197,8 @@ export function FAQSection() {
           </div>
 
           {/* Right Rounded Card Accordion */}
-          <div className="lg:col-span-8">
-            <div className="rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] dark:border-[#26332D] dark:bg-[#161E1A] px-6 sm:px-8">
+          <div className="lg:col-span-8 min-w-0">
+            <div className="rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] dark:border-[#26332D] dark:bg-[#161E1A] px-4 sm:px-8">
               <Accordion type="single" collapsible className="w-full">
                 {visibleItems.map((item) => (
                   <AccordionItem

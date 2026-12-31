@@ -9,8 +9,8 @@ import { ROUTES } from '@/lib/constants/routes';
 export function HomeFooter() {
   return (
     <footer className="border-t border-[#243B32] bg-[#14271F] text-[#E6E0D3]">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 pb-24 lg:pb-12">
-        <div className="grid gap-12 lg:grid-cols-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-12 sm:pt-16 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-12">
+        <div className="grid gap-10 lg:gap-12 lg:grid-cols-12">
           {/* Brand + Mission */}
           <div className="space-y-4 lg:col-span-4">
             <Link
@@ -36,7 +36,7 @@ export function HomeFooter() {
           </div>
 
           {/* 5-Group Sitemap */}
-          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-8">
+          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-x-6 gap-y-8">
             <div className="space-y-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#E7DFCE]">
                 ShareAPlate
@@ -195,7 +195,7 @@ export function HomeFooter() {
           </div>
         </div>
 
-        <div className="mt-14 pt-6 border-t border-white/12 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#A5B4A8]">
+        <div className="mt-10 sm:mt-14 pt-6 border-t border-white/12 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 text-center sm:text-left text-xs text-[#A5B4A8]">
           <p>© {new Date().getFullYear()} ShareAPlate. Built for caring, zero-waste communities.</p>
           <p>Free community food sharing · Privacy-first pickups</p>
         </div>

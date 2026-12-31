@@ -9,10 +9,10 @@ export function FinalCTASection() {
   return (
     <section
       aria-labelledby="final-cta-heading"
-      className="relative overflow-hidden bg-[#F3ECE0] dark:bg-[#151C18] py-20 sm:py-24"
+      className="relative overflow-hidden bg-[#F3ECE0] dark:bg-[#151C18] py-14 sm:py-24"
     >
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-[#DFD5C3] bg-[#FFFDF9] dark:border-[#27332D] dark:bg-[#161F1A] px-6 py-14 sm:px-14 sm:py-16 text-center space-y-6">
+        <div className="rounded-2xl border border-[#DFD5C3] bg-[#FFFDF9] dark:border-[#27332D] dark:bg-[#161F1A] px-5 py-10 sm:px-14 sm:py-16 text-center space-y-5 sm:space-y-6">
           <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#5A6754] dark:text-[#A9B79F]">
             <span
               className="w-1.5 h-1.5 rounded-full bg-[#A45638] dark:bg-[#D98F72]"
@@ -33,11 +33,11 @@ export function FinalCTASection() {
             Share Food. Reduce Waste. Build a Caring Community. Whether you donate surplus meals, request food for your household, or volunteer your time—every action helps.
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3 sm:gap-3.5 pt-2 max-w-sm sm:max-w-none mx-auto">
             <AuthGatedLink
               href={ROUTES.DONATE}
               reason="Sign in to donate surplus food."
-              className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-medium transition-colors whitespace-nowrap"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 h-12 px-7 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-medium transition-colors whitespace-nowrap"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>Donate Food</span>
@@ -46,7 +46,7 @@ export function FinalCTASection() {
             <AuthGatedLink
               href={ROUTES.FOOD}
               reason="Sign in to explore available food near you."
-              className="group inline-flex items-center justify-center gap-2 h-12 px-7 rounded-md border border-[#183228]/25 bg-[#FBF8F3] hover:bg-[#EDE6D8] text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-transparent dark:hover:bg-[#1E2B23] dark:text-[#ECE5D7] text-sm font-medium transition-colors whitespace-nowrap"
+              className="group inline-flex w-full sm:w-auto items-center justify-center gap-2 h-12 px-7 rounded-md border border-[#183228]/25 bg-[#FBF8F3] hover:bg-[#EDE6D8] text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-transparent dark:hover:bg-[#1E2B23] dark:text-[#ECE5D7] text-sm font-medium transition-colors whitespace-nowrap"
             >
               <UtensilsCrossed className="w-4 h-4 text-[#A45638] dark:text-[#D98F72]" aria-hidden="true" />
               <span>Find Food</span>

@@ -32,8 +32,8 @@ export function MissionSection() {
       aria-labelledby="mission-heading"
       className="relative scroll-mt-20 border-b border-[#E1D7C6] bg-[#F3ECE0] dark:border-[#25302B] dark:bg-[#151C18]"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-24 space-y-14">
-        <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-24 space-y-10 sm:space-y-14">
+        <div className="grid lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-14 items-center">
           <div className="lg:col-span-6 space-y-5">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#A45638] dark:text-[#D98F72]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#A45638] dark:bg-[#D98F72]" aria-hidden="true" />
@@ -55,7 +55,7 @@ export function MissionSection() {
             <div className="pt-2">
               <Link
                 href={ROUTES.ABOUT}
-                className="group inline-flex items-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FBF8F3] hover:bg-[#EAE1D1] text-sm font-semibold text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-[#19231E] dark:hover:bg-[#223029] dark:text-[#F4F0E8] transition-colors"
+                className="group inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FBF8F3] hover:bg-[#EAE1D1] text-sm font-semibold text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-[#19231E] dark:hover:bg-[#223029] dark:text-[#F4F0E8] transition-colors"
               >
                 <span>About ShareAPlate</span>
                 <ArrowRight className="w-4 h-4 text-[#A45638] dark:text-[#D98F72] transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -88,7 +88,7 @@ export function MissionSection() {
             return (
               <div
                 key={theme.number}
-                className="rounded-2xl border border-[#DFD5C3] bg-[#FFFDF9] p-7 dark:border-[#27332D] dark:bg-[#161F1A] transition-colors hover:border-[#C6B9A3] dark:hover:border-[#394A41] space-y-4"
+                className="rounded-2xl border border-[#DFD5C3] bg-[#FFFDF9] p-5 sm:p-7 dark:border-[#27332D] dark:bg-[#161F1A] transition-colors hover:border-[#C6B9A3] dark:hover:border-[#394A41] space-y-3.5 sm:space-y-4"
               >
                 <div className="flex items-center justify-between">
                   <div

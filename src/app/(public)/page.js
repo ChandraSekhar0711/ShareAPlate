@@ -17,9 +17,9 @@ import { FinalCTASection } from '@/components/home/FinalCTASection';
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#FBF8F3] text-[#183228] dark:bg-[#101613] dark:text-[#F4F0E8]">
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#FBF8F3] text-[#183228] dark:bg-[#101613] dark:text-[#F4F0E8]">
       <Navbar />
-      <main className="flex-1">
+      <main className="flex-1 min-w-0">
         <HeroSection />
         <MissionSection />
         <HowItWorksSection />

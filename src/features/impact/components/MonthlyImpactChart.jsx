@@ -149,7 +149,7 @@ function CustomTooltip({ active, payload, label, config, series, isEditorial }) 
 export function MonthlyImpactChart({
   monthlyHistory = [],
   className = '',
-  heightClass = 'h-64 sm:h-72',
+  heightClass = 'h-56 sm:h-72',
   emptyMessage = 'No meal activity recorded in the last 6 months yet.',
   showSummary = true,
   theme = 'default',
@@ -198,7 +198,7 @@ export function MonthlyImpactChart({
 
   return (
     <div
-      className={`border p-6 sm:p-8 space-y-6 ${
+      className={`border p-4 sm:p-8 space-y-5 sm:space-y-6 min-w-0 ${
         isEditorial
           ? 'rounded-md border-[#D8CEBC] bg-[#FBF8F3] text-[#163026] dark:border-[#293832] dark:bg-[#141C19] dark:text-[#F2F0EA]'
           : 'rounded-[24px] border-border bg-card shadow-soft'
@@ -226,11 +226,11 @@ export function MonthlyImpactChart({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full min-w-0">
           <div
             role="tablist"
             aria-label="Select impact metric"
-            className={`inline-flex items-center border p-0.5 gap-0.5 ${
+            className={`inline-flex items-center border p-0.5 gap-0.5 max-w-full overflow-x-auto ${
               isEditorial
                 ? 'rounded-sm border-[#D8CEBC] bg-[#F3EEE4] dark:border-[#2A3933] dark:bg-[#0F1412]'
                 : 'rounded-xl border-border bg-secondary/60'
@@ -245,7 +245,7 @@ export function MonthlyImpactChart({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActiveMetric(item.key)}
-                  className={`px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                     isEditorial ? 'rounded-xs' : 'rounded-lg'
                   } ${
                     selected

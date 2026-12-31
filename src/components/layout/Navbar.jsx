@@ -196,13 +196,13 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-[#E5DCCB] bg-[#FBF8F3]/95 backdrop-blur-md dark:border-[#25302B] dark:bg-[#101613]/95">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-6">
           {/* Brand Wordmark */}
           <Link
             href={ROUTES.HOME}
-            className="flex items-center gap-2.5 text-[20px] font-editorial font-bold tracking-[-0.015em] text-[#183228] dark:text-[#F4F0E8] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A45638] rounded-xs"
+            className="flex items-center gap-2 sm:gap-2.5 text-[18px] sm:text-[20px] font-editorial font-bold tracking-[-0.015em] text-[#183228] dark:text-[#F4F0E8] whitespace-nowrap shrink-0 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A45638] rounded-xs"
           >
-            <BrandMark className="w-6 h-6" />
+            <BrandMark className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
             <span>ShareAPlate</span>
           </Link>
 
@@ -243,7 +243,7 @@ export function Navbar() {
           </div>
 
           {/* Mobile Header Actions */}
-          <div className="flex lg:hidden items-center gap-2 shrink-0">
+          <div className="flex lg:hidden items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#183228] hover:bg-[#EFE7D8] dark:text-[#F4F0E8] dark:hover:bg-[#1A241F] transition-colors cursor-pointer"
@@ -292,7 +292,7 @@ export function Navbar() {
           aria-modal="true"
           aria-label="Mobile menu"
         >
-          <div className="flex-1 px-6 py-7 pb-28 space-y-6">
+          <div className="flex-1 px-4 sm:px-6 py-6 sm:py-7 pb-28 space-y-6">
             <div className="divide-y divide-[#E5DCCB] dark:divide-[#25302B] border-b border-[#E5DCCB] dark:border-[#25302B]">
               <Link
                 href={ROUTES.HOME}
@@ -340,18 +340,18 @@ export function Navbar() {
               </div>
             ))}
 
-            <div className="pt-2 grid grid-cols-2 gap-3">
+            <div className="pt-2 grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
               <Link
                 href={user ? ROUTES.PROFILE : ROUTES.LOGIN}
                 onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex items-center justify-center h-11 rounded-md border border-[#183228]/25 text-sm font-semibold text-[#183228] hover:bg-[#EFE7D8]/70 dark:border-[#394A43] dark:text-[#F4F0E8] transition-colors"
+                className="inline-flex items-center justify-center h-11 px-3 rounded-md border border-[#183228]/25 text-sm font-semibold text-[#183228] hover:bg-[#EFE7D8]/70 dark:border-[#394A43] dark:text-[#F4F0E8] transition-colors whitespace-nowrap"
               >
                 {user ? 'Profile' : 'Log in'}
               </Link>
               <Link
                 href={user ? ROUTES.DASHBOARD : ROUTES.REGISTER}
                 onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex items-center justify-center h-11 rounded-md bg-[#183228] text-sm font-semibold text-[#FBF8F3] dark:bg-[#E7DFCE] dark:text-[#15261F]"
+                className="inline-flex items-center justify-center h-11 px-3 rounded-md bg-[#183228] text-sm font-semibold text-[#FBF8F3] dark:bg-[#E7DFCE] dark:text-[#15261F] whitespace-nowrap"
               >
                 {user ? 'Open Workspace' : 'Join ShareAPlate'}
               </Link>
@@ -363,9 +363,9 @@ export function Navbar() {
       {/* Mobile Bottom Dock */}
       <nav
         aria-label="Mobile quick navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-50 border-t border-[#E5DCCB] bg-[#FBF8F3]/98 dark:border-[#25302B] dark:bg-[#101613]/98 backdrop-blur-md"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-50 border-t border-[#E5DCCB] bg-[#FBF8F3]/98 dark:border-[#25302B] dark:bg-[#101613]/98 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="mx-auto max-w-md px-2 py-1">
+        <div className="mx-auto max-w-md px-1.5 sm:px-2 py-1">
           <div className="grid grid-cols-5 gap-0.5">
             {mobileDockItems.map((item) => {
               const Icon = item.icon;

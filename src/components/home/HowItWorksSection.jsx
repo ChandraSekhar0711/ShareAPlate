@@ -58,7 +58,7 @@ export function HowItWorksSection() {
       aria-labelledby="how-it-works-heading"
       className="relative scroll-mt-20 border-b border-[#E5DCCB] bg-[#FBF8F3] dark:border-[#25302B] dark:bg-[#101613]"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-24 space-y-14">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-24 space-y-10 sm:space-y-14">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#5A6754] dark:text-[#A9B79F]">
@@ -100,7 +100,7 @@ export function HowItWorksSection() {
                   </span>
                 </div>
 
-                <div className="flex flex-1 flex-col p-6 space-y-3">
+                <div className="flex flex-1 flex-col p-5 sm:p-6 space-y-3">
                   <div className="flex items-center gap-2.5">
                     <div
                       className={`inline-flex items-center justify-center w-8 h-8 rounded-lg ${step.accentBg}`}
@@ -125,13 +125,13 @@ export function HowItWorksSection() {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E5DCCB] bg-[#F3ECE0]/80 px-6 py-5 dark:border-[#26332D] dark:bg-[#151C18]">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-4 rounded-2xl border border-[#E5DCCB] bg-[#F3ECE0]/80 p-5 sm:px-6 sm:py-5 dark:border-[#26332D] dark:bg-[#151C18]">
           <p className="text-sm text-[#4A554E] dark:text-[#C2CCC4]">
             Zero platform fees or middlemen—pickups are coordinated directly and privately between community members.
           </p>
           <Link
             href={ctaHref}
-            className="group inline-flex items-center gap-2 h-11 px-6 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-semibold transition-colors whitespace-nowrap"
+            className="group inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-6 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
           >
             <span>{isAuthenticated ? 'Go to Dashboard' : 'Start Sharing Today'}</span>
             <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />

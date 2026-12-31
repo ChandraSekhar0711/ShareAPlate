@@ -16,9 +16,9 @@ export function JournalExplorer() {
       : JOURNAL_ARTICLES.filter((article) => article.category === selectedCategory);
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-10 min-w-0">
       <div
-        className="flex flex-wrap items-center gap-2 border-b border-border/80 pb-5"
+        className="flex items-center gap-6 overflow-x-auto border-b border-[#E5DCCB] dark:border-[#26332D] -mx-4 px-4 sm:mx-0 sm:px-0"
         role="tablist"
         aria-label="Filter journal guides by topic"
       >
@@ -31,10 +31,10 @@ export function JournalExplorer() {
               role="tab"
               aria-selected={active}
               onClick={() => setSelectedCategory(category)}
-              className={`px-4 py-2 rounded-full text-sm font-medium transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`shrink-0 pb-3.5 border-b-2 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A45638] ${
                 active
-                  ? 'bg-gradient-to-r from-[#3B82F6] via-[#8B5CF6] to-[#A855F7] text-white shadow-[0_6px_16px_-6px_rgba(139,92,246,0.5)]'
-                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                  ? 'border-[#183228] text-[#183228] dark:border-[#E7DFCE] dark:text-[#F4F0E8]'
+                  : 'border-transparent text-[#636E5E] hover:text-[#183228] dark:text-[#9DA997] dark:hover:text-[#F4F0E8]'
               }`}
             >
               {category}
@@ -44,11 +44,11 @@ export function JournalExplorer() {
       </div>
 
       {visibleArticles.length === 0 ? (
-        <div className="rounded-[24px] border border-border/80 bg-card p-10 text-center space-y-2 shadow-soft">
-          <p className="font-display text-xl font-bold text-foreground">
+        <div className="rounded-2xl border border-[#E5DCCB] dark:border-[#26332D] bg-[#FFFDF9] dark:bg-[#161E1A] p-10 text-center space-y-2">
+          <p className="font-editorial text-2xl font-medium text-[#183228] dark:text-[#F4F0E8]">
             No guides in this topic yet
           </p>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-[#4A554E] dark:text-[#B9C4BA]">
             Select another topic to read our current practical guides.
           </p>
         </div>
@@ -57,11 +57,11 @@ export function JournalExplorer() {
           {visibleArticles.map((article) => (
             <article
               key={article.slug}
-              className="group flex flex-col rounded-[24px] border border-border/80 bg-card overflow-hidden shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-soft-lg"
+              className="group flex flex-col rounded-2xl border border-[#E5DCCB] dark:border-[#26332D] bg-[#FFFDF9] dark:bg-[#161E1A] overflow-hidden transition-colors hover:border-[#A45638]/50 dark:hover:border-[#D98F72]/50"
             >
               <Link
                 href={`${ROUTES.JOURNAL}/${article.slug}`}
-                className="block aspect-[4/3] overflow-hidden bg-secondary"
+                className="block aspect-[4/3] overflow-hidden bg-[#EDE6D8] dark:bg-[#1D2822]"
               >
                 <ImageWithFallback
                   src={article.coverImage}
@@ -72,24 +72,24 @@ export function JournalExplorer() {
               </Link>
 
               <div className="flex flex-1 flex-col p-6 space-y-3">
-                <p className="text-xs font-semibold text-[#7C3AED] dark:text-[#A78BFA]">
+                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#5A6754] dark:text-[#A9B79F]">
                   {article.category} · {article.publishedDate} · {article.readingTime}
                 </p>
 
-                <h2 className="font-display text-xl font-bold leading-snug text-foreground group-hover:text-[#7C3AED] dark:group-hover:text-[#A78BFA] transition-colors">
+                <h2 className="font-editorial text-xl font-medium leading-snug text-[#183228] dark:text-[#F4F0E8] group-hover:text-[#A45638] dark:group-hover:text-[#D98F72] transition-colors">
                   <Link href={`${ROUTES.JOURNAL}/${article.slug}`}>
                     {article.title}
                   </Link>
                 </h2>
 
-                <p className="text-sm text-muted-foreground leading-relaxed flex-1">
+                <p className="text-sm text-[#4A554E] dark:text-[#B9C4BA] leading-relaxed flex-1">
                   {article.excerpt}
                 </p>
 
                 <div className="pt-2">
                   <Link
                     href={`${ROUTES.JOURNAL}/${article.slug}`}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#7C3AED] dark:text-[#A78BFA] hover:text-foreground transition-colors"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A45638] dark:text-[#D98F72] hover:text-[#183228] dark:hover:text-[#F4F0E8] transition-colors"
                   >
                     <span>Read guide</span>
                     <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />

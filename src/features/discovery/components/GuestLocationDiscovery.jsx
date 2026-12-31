@@ -182,8 +182,8 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
 
   if (status === 'idle') {
     return (
-      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-8 sm:p-10 dark:border-[#29382E] dark:bg-[#17211B]">
-        <div className="grid lg:grid-cols-12 gap-8 items-center">
+      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-5 sm:p-10 dark:border-[#29382E] dark:bg-[#17211B]">
+        <div className="grid lg:grid-cols-12 gap-6 sm:gap-8 items-center">
           <div className="lg:col-span-7 space-y-3">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#A45638] dark:text-[#D98F72]">
               <MapPin className="w-4 h-4" aria-hidden="true" />
@@ -221,7 +221,7 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
 
   if (status === 'locating') {
     return (
-      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-10 sm:p-12 text-center space-y-3 dark:border-[#29382E] dark:bg-[#17211B]">
+      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-7 sm:p-12 text-center space-y-3 dark:border-[#29382E] dark:bg-[#17211B]">
         <Loader2
           className="w-6 h-6 text-[#3F5E45] dark:text-[#9FC0A3] animate-spin mx-auto"
           aria-hidden="true"
@@ -238,7 +238,7 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
 
   if (status === 'manual') {
     return (
-      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-7 sm:p-10 space-y-6 dark:border-[#29382E] dark:bg-[#17211B]">
+      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-5 sm:p-10 space-y-6 dark:border-[#29382E] dark:bg-[#17211B]">
         <div className="max-w-xl space-y-1.5">
           <h3 className="font-editorial text-2xl font-semibold text-[#183228] dark:text-[#F4F0E8]">
             Enter your location manually
@@ -316,11 +316,11 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
             <button
               type="submit"
               disabled={manualSubmitting}
-              className="inline-flex items-center justify-center gap-2 h-11 px-7 rounded-md bg-[#183228] hover:bg-[#224538] disabled:opacity-60 text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-7 rounded-md bg-[#183228] hover:bg-[#224538] disabled:opacity-60 text-[#FBF8F3] dark:bg-[#E7DFCE] dark:hover:bg-[#F2ECDF] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer"
             >
               {manualSubmitting ? (
                 <>
@@ -340,7 +340,7 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
                 type="button"
                 onClick={handleFetchMyLocation}
                 disabled={manualSubmitting}
-                className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FBF8F3] hover:bg-[#EDE6D8] text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-transparent dark:hover:bg-[#1E2B23] dark:text-[#ECE5D7] text-sm font-medium transition-colors cursor-pointer"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FBF8F3] hover:bg-[#EDE6D8] text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-transparent dark:hover:bg-[#1E2B23] dark:text-[#ECE5D7] text-sm font-medium transition-colors cursor-pointer"
               >
                 <Navigation className="w-4 h-4" />
                 <span>Use My Location</span>
@@ -355,10 +355,10 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
   if (status === 'result' && listing) {
     return (
       <div className="space-y-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#D4DCCB] dark:border-[#29382E] pb-4 text-sm">
-          <p className="inline-flex items-center gap-2 text-[#183228] dark:text-[#F4F0E8]">
-            <MapPin className="w-4 h-4 text-[#A45638] dark:text-[#D98F72]" aria-hidden="true" />
-            <span>
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 border-b border-[#D4DCCB] dark:border-[#29382E] pb-4 text-sm">
+          <p className="inline-flex items-start gap-2 text-[#183228] dark:text-[#F4F0E8] min-w-0 break-words">
+            <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-[#A45638] dark:text-[#D98F72]" aria-hidden="true" />
+            <span className="min-w-0 break-words">
               Nearest public listing near{' '}
               <strong className="font-semibold">{searchLabel || 'your area'}</strong>
             </span>
@@ -402,8 +402,8 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
 
   if (status === 'unavailable') {
     return (
-      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 dark:border-[#29382E] dark:bg-[#17211B]">
-        <div className="space-y-2 max-w-xl">
+      <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-5 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 dark:border-[#29382E] dark:bg-[#17211B]">
+        <div className="space-y-2 max-w-xl min-w-0">
           <h3 className="font-editorial text-2xl font-semibold text-[#183228] dark:text-[#F4F0E8]">
             Guest discovery needs public rules enabled
           </h3>
@@ -415,11 +415,11 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
             rule.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto">
           <button
             type="button"
             onClick={handleSignInToExplore}
-            className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer"
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-6 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer"
           >
             <LogIn className="w-4 h-4" />
             <span>Sign In</span>
@@ -427,7 +427,7 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
           <button
             type="button"
             onClick={handleChangeLocation}
-            className="inline-flex items-center justify-center h-11 px-6 rounded-md border border-[#183228]/25 text-[#183228] hover:bg-[#EDE6D8] dark:border-[#C2CCC4]/30 dark:text-[#ECE5D7] dark:hover:bg-[#1E2B23] text-sm font-medium transition-colors cursor-pointer"
+            className="inline-flex w-full sm:w-auto items-center justify-center h-11 px-6 rounded-md border border-[#183228]/25 text-[#183228] hover:bg-[#EDE6D8] dark:border-[#C2CCC4]/30 dark:text-[#ECE5D7] dark:hover:bg-[#1E2B23] text-sm font-medium transition-colors cursor-pointer"
           >
             Change Location
           </button>
@@ -437,13 +437,13 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
   }
 
   return (
-    <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 dark:border-[#29382E] dark:bg-[#17211B]">
-      <div className="flex items-start gap-4 max-w-xl">
+    <div className="rounded-2xl border border-[#D4DCCB] bg-[#FFFDF9] p-5 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 dark:border-[#29382E] dark:bg-[#17211B]">
+      <div className="flex items-start gap-4 max-w-xl min-w-0">
         <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#EBF0E5] text-[#3F5E45] dark:bg-[#1E2C22] dark:text-[#9FC0A3] shrink-0">
           <UtensilsCrossed className="w-5 h-5" aria-hidden="true" />
         </div>
-        <div className="space-y-1.5">
-          <h3 className="font-editorial text-2xl font-semibold text-[#183228] dark:text-[#F4F0E8]">
+        <div className="space-y-1.5 min-w-0">
+          <h3 className="font-editorial text-xl sm:text-2xl font-semibold text-[#183228] dark:text-[#F4F0E8]">
             No food listings available near your location right now.
           </h3>
           <p className="text-sm text-[#4A554E] dark:text-[#B9C4BA] leading-relaxed">
@@ -451,11 +451,11 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
           </p>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-3 shrink-0">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto">
         <button
           type="button"
           onClick={handleOpenManualForm}
-          className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer"
+          className="inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-6 rounded-md bg-[#183228] hover:bg-[#224538] text-[#FBF8F3] dark:bg-[#E7DFCE] dark:text-[#15261F] text-sm font-semibold transition-colors cursor-pointer"
         >
           <MapPin className="w-4 h-4" />
           <span>Change Location</span>
@@ -463,7 +463,7 @@ export function GuestLocationDiscovery({ onOpenDetails }) {
         <button
           type="button"
           onClick={handleDonateClick}
-          className="inline-flex items-center justify-center h-11 px-6 rounded-md border border-[#183228]/25 text-[#183228] hover:bg-[#EDE6D8] dark:border-[#C2CCC4]/30 dark:text-[#ECE5D7] dark:hover:bg-[#1E2B23] text-sm font-medium transition-colors cursor-pointer"
+          className="inline-flex w-full sm:w-auto items-center justify-center h-11 px-6 rounded-md border border-[#183228]/25 text-[#183228] hover:bg-[#EDE6D8] dark:border-[#C2CCC4]/30 dark:text-[#ECE5D7] dark:hover:bg-[#1E2B23] text-sm font-medium transition-colors cursor-pointer"
         >
           Donate Food
         </button>

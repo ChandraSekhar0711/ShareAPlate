@@ -23,7 +23,7 @@ export function JournalSection() {
       aria-labelledby="journal-heading"
       className="relative scroll-mt-20 border-b border-[#E1D7C6] bg-[#F3ECE0] dark:border-[#25302B] dark:bg-[#151C18]"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-24 space-y-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-24 space-y-8 sm:space-y-10">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#5A6754] dark:text-[#A9B79F]">
@@ -43,7 +43,7 @@ export function JournalSection() {
 
           <Link
             href={ROUTES.JOURNAL}
-            className="group inline-flex items-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FBF8F3] hover:bg-[#EAE1D1] text-sm font-semibold text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-[#19231E] dark:hover:bg-[#223029] dark:text-[#F4F0E8] transition-colors whitespace-nowrap shrink-0"
+            className="group inline-flex w-full lg:w-auto items-center justify-center gap-2 h-11 px-6 rounded-md border border-[#183228]/25 bg-[#FBF8F3] hover:bg-[#EAE1D1] text-sm font-semibold text-[#183228] dark:border-[#C2CCC4]/30 dark:bg-[#19231E] dark:hover:bg-[#223029] dark:text-[#F4F0E8] transition-colors whitespace-nowrap shrink-0"
           >
             <span>Browse All Articles</span>
             <ArrowRight className="w-4 h-4 text-[#A45638] dark:text-[#D98F72] transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -54,7 +54,7 @@ export function JournalSection() {
         <div
           role="tablist"
           aria-label="Filter journal guides"
-          className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-[#D8CEBC] dark:border-[#2A3731]"
+          className="flex flex-nowrap overflow-x-auto sm:flex-wrap items-center gap-x-5 sm:gap-x-6 gap-y-2 border-b border-[#D8CEBC] dark:border-[#2A3731] -mx-4 px-4 sm:mx-0 sm:px-0"
         >
           {JOURNAL_CATEGORIES.map((category) => {
             const active = selectedCategory === category;
@@ -101,7 +101,7 @@ export function JournalSection() {
               </Link>
 
               <div
-                className={`p-7 space-y-3 ${
+                className={`p-5 sm:p-7 space-y-3 ${
                   supportingArticles.length === 0 ? 'md:col-span-6' : ''
                 }`}
               >

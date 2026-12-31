@@ -11,21 +11,21 @@ export function CampaignsSection() {
       aria-labelledby="campaigns-heading"
       className="relative scroll-mt-20 border-b border-[#E5DCCB] bg-[#FBF8F3] dark:border-[#25302B] dark:bg-[#101613]"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-24 space-y-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-24 space-y-8 sm:space-y-10">
         {/* Panoramic Community Banner */}
-        <div className="relative overflow-hidden rounded-2xl border border-[#DFD5C3] bg-[#14271F] dark:border-[#26332D] aspect-[16/10] sm:aspect-[21/9]">
+        <div className="relative overflow-hidden rounded-2xl border border-[#DFD5C3] bg-[#14271F] dark:border-[#26332D] min-h-[340px] sm:min-h-[360px] lg:aspect-[21/9] flex flex-col justify-end">
           <ImageWithFallback
             src="/images/campaign-community-drive.jpg"
             alt="Outdoor neighborhood food-sharing table beneath leafy trees with crates of fresh produce and bread"
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-center"
+            className="absolute inset-0 w-full h-full object-cover object-center"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#0E1E17]/90 via-[#0E1E17]/50 to-[#0E1E17]/15"
+            className="absolute inset-0 bg-gradient-to-t from-[#0E1E17]/92 via-[#0E1E17]/60 to-[#0E1E17]/20"
           />
-          <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-10 lg:p-12">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="relative z-10 flex flex-col justify-end p-5 sm:p-10 lg:p-12 pt-24 sm:pt-28">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 sm:gap-6">
               <div className="space-y-2.5 max-w-2xl">
                 <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#E0A58A]">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#E0A58A]" aria-hidden="true" />
@@ -33,7 +33,7 @@ export function CampaignsSection() {
                 </p>
                 <h2
                   id="campaigns-heading"
-                  className="font-editorial text-[clamp(1.85rem,3.4vw,2.85rem)] font-semibold leading-[1.08] tracking-[-0.02em] text-[#FBF8F3]"
+                  className="font-editorial text-[clamp(1.75rem,3.4vw,2.85rem)] font-semibold leading-[1.08] tracking-[-0.02em] text-[#FBF8F3]"
                 >
                   Together, we can do more.
                 </h2>
@@ -43,7 +43,7 @@ export function CampaignsSection() {
               </div>
               <Link
                 href={ROUTES.VOLUNTEER}
-                className="group inline-flex items-center gap-2 h-11 px-6 rounded-md bg-[#E7DFCE] hover:bg-[#F2ECDF] text-[#15261F] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 w-fit"
+                className="group inline-flex w-full sm:w-fit items-center justify-center gap-2 h-11 px-6 rounded-md bg-[#E7DFCE] hover:bg-[#F2ECDF] text-[#15261F] text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
               >
                 <span>Help Launch an Initiative</span>
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -57,17 +57,17 @@ export function CampaignsSection() {
           {CAMPAIGN_CONCEPTS.map((campaign, idx) => (
             <article
               key={campaign.id}
-              className="flex items-start gap-4 rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] p-6 dark:border-[#26332D] dark:bg-[#161E1A] transition-colors hover:border-[#C8BBA4] dark:hover:border-[#3A4A41]"
+              className="flex items-start gap-3.5 sm:gap-4 rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] p-5 sm:p-6 dark:border-[#26332D] dark:bg-[#161E1A] transition-colors hover:border-[#C8BBA4] dark:hover:border-[#3A4A41] min-w-0"
             >
               <span className="font-mono text-xs font-semibold text-[#5A6754] bg-[#EFE9DC] dark:text-[#A9B79F] dark:bg-[#22291F] rounded-md px-2.5 py-1.5 tabular-nums shrink-0">
                 0{idx + 1}
               </span>
               <div className="flex-1 min-w-0 space-y-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
                   <h3 className="font-editorial text-lg sm:text-xl font-semibold text-[#183228] dark:text-[#F4F0E8]">
                     {campaign.title}
                   </h3>
-                  <span className="text-xs text-[#636E5E] dark:text-[#9DA997] whitespace-nowrap">
+                  <span className="text-xs text-[#636E5E] dark:text-[#9DA997]">
                     <span className="font-semibold text-[#A45638] dark:text-[#D98F72]">
                       {campaign.status}
                     </span>

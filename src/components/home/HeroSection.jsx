@@ -24,17 +24,17 @@ export function HeroSection() {
       aria-labelledby="hero-heading"
       className="border-b border-[#E5DCCB] bg-[#FBF8F3] dark:border-[#25302B] dark:bg-[#101613]"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-9 sm:py-11 lg:py-10 lg:min-h-[540px] lg:max-h-[600px] flex items-center">
-        <div className="grid w-full grid-cols-1 lg:grid-cols-[minmax(0,46%)_minmax(0,1fr)] gap-8 lg:gap-12 items-center">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-7 sm:py-11 lg:py-10 lg:min-h-[540px] lg:max-h-[600px] flex items-center">
+        <div className="grid w-full grid-cols-1 lg:grid-cols-[minmax(0,46%)_minmax(0,1fr)] gap-7 sm:gap-8 lg:gap-12 items-center">
           {/* Left Text Column */}
-          <div className="space-y-4 sm:space-y-5">
-            <p className="text-[12.5px] font-medium tracking-[0.06em] uppercase text-[#A45638] dark:text-[#D98F72]">
+          <div className="space-y-4 sm:space-y-5 min-w-0">
+            <p className="text-[12px] sm:text-[12.5px] font-medium tracking-[0.06em] uppercase text-[#A45638] dark:text-[#D98F72]">
               Community Food Sharing
             </p>
 
             <h1
               id="hero-heading"
-              className="font-editorial text-[36px] sm:text-[46px] lg:text-[54px] xl:text-[60px] font-semibold tracking-[-0.02em] leading-[1.06] text-[#183228] dark:text-[#F4F0E8]"
+              className="font-editorial text-[32px] min-[390px]:text-[36px] sm:text-[46px] lg:text-[54px] xl:text-[60px] font-semibold tracking-[-0.02em] leading-[1.08] sm:leading-[1.06] text-[#183228] dark:text-[#F4F0E8]"
             >
               Good Food Deserves to Be Shared.
             </h1>
@@ -44,7 +44,7 @@ export function HeroSection() {
             </p>
 
             {/* Primary & Secondary CTAs */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
               <AuthGatedLink
                 href={ROUTES.DONATE}
                 reason="Sign in to donate surplus food to your community."
@@ -93,8 +93,8 @@ export function HeroSection() {
           </div>
 
           {/* Right Photography Column */}
-          <figure className="space-y-2.5">
-            <div className="w-full h-[250px] sm:h-[340px] lg:h-[430px] xl:h-[456px] overflow-hidden rounded-2xl bg-[#EAE2D3] dark:bg-[#19221D]">
+          <figure className="space-y-2.5 min-w-0">
+            <div className="w-full h-[220px] min-[420px]:h-[260px] sm:h-[340px] lg:h-[430px] xl:h-[456px] overflow-hidden rounded-2xl bg-[#EAE2D3] dark:bg-[#19221D]">
               <ImageWithFallback
                 src="/images/hero-serving-community.jpg"
                 alt="ShareAPlate volunteers smiling as they serve a warm freshly prepared meal to a community member"
